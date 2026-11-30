@@ -280,7 +280,9 @@ def _prices(codes):
             results.append({"티커": code, "현재가(원)": price, "등락률(%)": round(change, 2)})
         except (TypeError, ValueError):
             continue
-    return pd.DataFrame(results, columns=["티커", "현재가(원)", "등락률(%)"])
+    frame = pd.DataFrame(results, columns=["티커", "현재가(원)", "등락률(%)"])
+    frame.attrs["retrieved_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
+    return frame
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -372,4 +374,4 @@ def get_domestic_sector_pulse():
     return {"summary": summary, "instruments": merged,
             "source": catalog_origin + " · 네이버 금융 공개 시세(지연 가능)",
             "error": "", "requested": len(codes),
-            "retrieved": len(quote_rows)}
+            "retrieved": len(quote_rows), "retrieved_at": quote_rows.attrs.get("retrieved_at", "")}
