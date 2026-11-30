@@ -89,9 +89,16 @@ def _secret(name):
 
 # Preserve the existing ETF Finder's password-only gate by default.
 # Opt-in email approval requires ENABLE_EMAIL_AUTH=true and complete Supabase Auth secrets.
-if _secret("ENABLE_EMAIL_AUTH").lower() in ("1","true","yes","on"):
-    from email_access import require_approved_email
+from email_access import email_access_enabled, require_approved_email, SESSION_KEY
+from user_usage import enabled as identified_enabled, choose as choose_identified, record as record_identified
+verified_email = None
+# New analytics uses only the server-validated Supabase identity, never a
+# typed address or Community Cloud headers. Keep the legacy auth path intact.
+if (_secret("ENABLE_EMAIL_AUTH").lower() in ("1","true","yes","on")
+        or (identified_enabled(_secret) and email_access_enabled(st.secrets))):
     require_approved_email(st)
+    if email_access_enabled(st.secrets):
+        verified_email = st.session_state.get(SESSION_KEY, {}).get("email")
 
 password=_secret("APP_PASSWORD")
 if not password:
@@ -118,8 +125,14 @@ if not st.session_state.get("_etf_authenticated",False):
 # The admin view is excluded from usage counts and requires its own password.
 from usage_analytics import record_usage, render_admin
 if st.query_params.get("usage_admin") == "1":
-    render_admin(_secret)
+    render_admin(_secret, verified_email)
     st.stop()
+
+# The optional identified summary requires the verified identity and an
+# explicit, informed choice; declining does not prevent app access.
+if identified_enabled(_secret) and verified_email:
+    if choose_identified(verified_email):
+        record_identified(verified_email, _secret)
 
 # Aggregate only after the existing login gate. Never collect identity or queries.
 try:
