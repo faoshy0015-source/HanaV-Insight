@@ -183,7 +183,7 @@ def _read_totals(secret, days):
     return totals, cloud_ok, pending
 
 
-def render_admin(secret):
+def render_admin(secret, verified_email=None):
     """Server-side authorization. URL alone grants no access."""
     st.title("관리자 · 익명 이용 통계")
     admin = secret("ADMIN_PASSWORD")
@@ -203,12 +203,15 @@ def render_admin(secret):
             else:
                 st.error("관리자 인증에 실패했습니다.")
         return
-    st.caption("한국시간 기준 · 익명 세션 및 메뉴 진입 집계 · 개인 이메일, IP, 검색어 미수집")
+    st.caption("한국시간 기준 · 익명 메뉴 집계 및 동의 기반 이메일별 접속 현황 · IP·검색어 미수집")
     if st.button("관리자 로그아웃"):
         st.session_state.pop("_usage_admin_until", None)
         st.query_params.pop("usage_admin", None)
         st.rerun()
     days = st.radio("조회 기간", [7, 30], horizontal=True, format_func=lambda n: f"최근 {n}일")
+    from user_usage import render as render_identified
+    render_identified(secret, verified_email, days)
+    st.divider()
     totals, cloud_ok, pending = _read_totals(secret, days)
     if not cloud_ok or pending:
         st.warning("영구 저장 또는 일부 조회가 완료되지 않았습니다. 현재 표시 수치는 일부 누락될 수 있습니다.")
