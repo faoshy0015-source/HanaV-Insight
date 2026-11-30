@@ -16,8 +16,9 @@ grant select, insert, update, delete on table public.hanav_user_usage to service
 create index if not exists hanav_user_usage_day_email_idx on public.hanav_user_usage(day, email);
 commit;
 
--- Optional but recommended: enable pg_cron in Supabase, then run separately
--- to enforce deletion even on days when the application is unused:
--- select cron.schedule('hanav-usage-retention', '15 15 * * *',
---   $$delete from public.hanav_user_usage
---     where day < (now() at time zone 'Asia/Seoul')::date - 29$$);
+-- Required to enforce 30-day retention even when the application is unused.
+-- Enable the pg_cron extension in Supabase Dashboard (Integrations > Cron)
+-- before running the following statement if it is not already installed.
+select cron.schedule('hanav-usage-retention', '5 15 * * *',
+  $delete from public.hanav_user_usage
+    where day < (now() at time zone 'Asia/Seoul')::date - 29$);
