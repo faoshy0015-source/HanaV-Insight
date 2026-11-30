@@ -115,6 +115,18 @@ if not st.session_state.get("_etf_authenticated",False):
                 st.error("비밀번호가 올바르지 않습니다.")
     st.stop()
 
+# The admin view is excluded from usage counts and requires its own password.
+from usage_analytics import record_usage, render_admin
+if st.query_params.get("usage_admin") == "1":
+    render_admin(_secret)
+    st.stop()
+
+# Aggregate only after the existing login gate. Never collect identity or queries.
+try:
+    record_usage(page.title, _secret)
+except Exception:
+    pass  # Analytics must not interrupt the core app.
+
 with st.sidebar:
     st.markdown('<div class="insight-nav-brand">📊 HanaV <strong>Insight</strong></div>'
                 '<div class="insight-nav-subtitle">ETF · 주식 통합 투자분석 플랫폼</div>',
