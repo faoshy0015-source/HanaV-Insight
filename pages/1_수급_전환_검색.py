@@ -161,6 +161,11 @@ if run:
             "외국인+기관 순매수(억원)": (
                 (rows["foreign_net_krw"] + rows["institution_net_krw"]) / 1e8).round(1),
         })
+        from mobile_summary import cards as mobile_cards
+        mobile_cards(listing, "수급 전환 검색 요약", "종목명",
+                     [("시장","시장"),("판정","판정"),("전환강도","전환강도"),
+                      ("외국인+기관 순매수(억원)","외국인+기관 순매수 (억)"),("개인 순매도(억원)","개인 순매도 (억)")])
+
         st.dataframe(listing, use_container_width=True, hide_index=True,
                      height=min(650, 45 + 35 * (len(listing) + 1)))
         st.caption("전환강도는 조건 충족 후보의 상대적 우선순위용 0~100 휴리스틱 지표이며 "
