@@ -4325,6 +4325,11 @@ if isinstance(result,pd.DataFrame):
             st.warning('거래량·거래대금 조회 실패: '+str(liquidity['error'])+' · 편입종목 검색 결과는 유지합니다.')
         st.caption('거래대금은 ETF 가격 차이를 반영하는 거래활동 지표입니다. ETF 행을 클릭하면 아래 상세정보가 표시됩니다.')
         table_key='reverse_search_results_full_'+str(st.session_state.get('_reverse_search_revision',0))+'_'+str(sort_options.index(sort_choice))
+        from mobile_summary import cards as mobile_cards
+        mobile_cards(show, "ETF 역검색 비교", "ETF명",
+                     [("ETF코드","ETF코드"),("합산 편입비중(%)","편입비중 (%)"),
+                      ("거래량(주)","거래량 (주)"),("거래대금(억원)","거래대금 (억)")])
+
         reverse_event=st.dataframe(show,use_container_width=True,hide_index=True,height=420,
             on_select='rerun',selection_mode='single-row',key=table_key,
             column_config={
