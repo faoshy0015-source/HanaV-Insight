@@ -580,6 +580,83 @@ if target_summary['average'] is None:
         published_target['upside_pct']=round(
             (published_target['target']/target_summary['price']-1)*100,2)
 
+# Compact mobile-first overview; desktop report remains unchanged.
+from html import escape as _hv_escape
+def _hv_text(value):
+    return _hv_escape(str(value), quote=True)
+
+def _hv_card(label, value, detail='', tone=''):
+    return (f'<div class="hv-a-card {tone}"><div class="hv-a-label">{_hv_text(label)}</div>'
+            f'<div class="hv-a-value">{_hv_text(value)}</div>'
+            f'<div class="hv-a-detail">{_hv_text(detail)}</div></div>')
+
+_hv_mode = st.session_state.get('_hv_view_mode', '자동 전환')
+_hv_css = """
+.hv-a-overview{display:none}
+.hv-a-overview{color:#173c36;font-family:inherit}
+.hv-a-head{background:#fff;border:1px solid #dbe8e4;border-radius:14px;padding:12px;margin-bottom:8px}
+.hv-a-name{font-size:22px;font-weight:800;line-height:1.2}
+.hv-a-price{font-size:26px;font-weight:800;line-height:1.25}
+.hv-a-meta{font-size:11px;color:#526b65;line-height:1.4}
+.hv-a-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.hv-a-card{background:#fff;border:1px solid #dbe8e4;border-radius:11px;padding:9px 10px;min-width:0}
+.hv-a-label{font-size:12px;font-weight:700;color:#37665b}
+.hv-a-value{font-size:21px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.hv-a-detail{font-size:11px;color:#526b65;line-height:1.35;overflow-wrap:anywhere}
+.hv-a-card.target{background:#fff1f1;border-color:#f2d7d7;color:#b83232}
+.hv-a-card.risk{background:#edf4ff;border-color:#d7e4f7;color:#234d91}
+.hv-a-note{background:#fff;border:1px solid #dbe8e4;border-radius:11px;padding:10px;margin-top:8px;font-size:12px;line-height:1.45}
+.hv-a-note ul{padding-left:17px;margin:5px 0}
+.hv-a-note a{color:#006d60;text-decoration:none}
+"""
+_hv_show = ".hv-a-overview{display:block}.st-key-hv_analyze_legacy_metrics{display:none!important}"
+if _hv_mode == '모바일 보기':
+    _hv_css += _hv_show
+elif _hv_mode == '자동 전환':
+    _hv_css += "@media(max-width:760px){" + _hv_show + "}"
+_hv_delta = kis_snapshot.get('delta') if kis_snapshot else change
+_hv_delta_text = fmt(_hv_delta, '%', 2) if _hv_delta is not None else '등락률 미확인'
+_hv_delta_color = '#c33434' if _hv_delta is not None and _hv_delta > 0 else '#2456a4' if _hv_delta is not None and _hv_delta < 0 else '#526b65'
+_hv_target = target_summary.get('average')
+_hv_upside = target_summary.get('upside_pct')
+_hv_target_source = '최근 90일 증권사 평균'
+if _hv_target is None and published_target:
+    _hv_target = published_target.get('target')
+    _hv_upside = published_target.get('upside_pct')
+    _hv_target_source = 'Npay 별도 집계'
+_hv_cards = [
+    _hv_card('◎ 목표주가', fmt(_hv_target,'원',0) if _hv_target is not None else '미산출',
+             (_hv_target_source + (' · 대비 ' + fmt(_hv_upside,'%',2) if _hv_upside is not None else '')) if _hv_target is not None else '확인된 표본 부족', 'target'),
+    _hv_card('◇ 종합 의견', '판단 보류' if scores['coverage'] < 50 else scores['label'],
+             f"데이터 충족률 {scores['coverage']:g}%", 'risk')
+]
+for _hv_row in scores['rows']:
+    _hv_score = _hv_row.get('score')
+    _hv_cards.append(_hv_card(_hv_row['category'], fmt(_hv_score,' / 100',1) if _hv_score is not None else '미산출',
+                              f"반영 {_hv_row.get('covered_weight',0):g} / {_hv_row['weight']:g}점"))
+_hv_cards.append(_hv_card('▤ 최신 뉴스', f'{len(news)}건', '조회된 기사 · 점수 미반영'))
+_hv_news = []
+for _, _hv_item in news.head(3).iterrows():
+    _hv_title = _hv_text(_hv_item.get('title',''))
+    _hv_link = str(_hv_item.get('link',''))
+    _hv_news.append('<li>' + (f'<a href="{_hv_text(_hv_link)}" target="_blank" rel="noopener noreferrer">{_hv_title}</a>' if _hv_link.startswith(('https://','http://')) else _hv_title) + '</li>')
+_hv_html = (
+    f'<style>{_hv_css}</style><div class="hv-a-overview">'
+    f'<div class="hv-a-head"><div class="hv-a-name">{_hv_text(resolved["name"])}</div>'
+    f'<div class="hv-a-meta">{_hv_text(resolved["code"])} · {_hv_text(resolved["market"])}</div>'
+    f'<div style="display:flex;justify-content:space-between;align-items:end;gap:8px"><div>'
+    f'<div class="hv-a-price">{_hv_text(fmt(quoted_price,"원",0))}</div>'
+    f'<div style="font-size:13px;font-weight:700;color:{_hv_delta_color}">{_hv_text(_hv_delta_text)}</div></div>'
+    f'<div style="text-align:right"><div class="hv-a-meta">{"잠정 점수" if scores["partial"] else "종합 점수"}</div>'
+    f'<div class="hv-a-value">{_hv_text(fmt(scores["total"]," / 100",1))}</div></div></div>'
+    f'<div class="hv-a-meta">{"KIS 조회 시점" if kis_snapshot else "최근 확인 종가"} · {_hv_text(quoted_date)}</div></div>'
+    '<div class="hv-a-grid">' + ''.join(_hv_cards) + '</div>'
+    '<div class="hv-a-note"><b>핵심 분석 요약</b><div>' + _hv_text(diagnostic_summary(scores)) + '</div></div>'
+    '<div class="hv-a-note"><b>최근 뉴스</b>' + ('<ul>' + ''.join(_hv_news) + '</ul>' if _hv_news else '<div>조회 결과 없음</div>') + '</div>'
+    '<div class="hv-a-note" style="text-align:center;color:#526b65">↓ 아래에서 상세 분석 확인</div></div>'
+)
+st.markdown(_hv_html, unsafe_allow_html=True)
+
 st.subheader(f"{resolved['name']}  ·  {resolved['code']}")
 st.caption(f"{resolved['market']}  |  최종 확인 종가일 {price_date}  |  시세: {price_source or '연동 불가'}  |  분석 실행(KST): {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M')}")
 
@@ -607,13 +684,14 @@ if data_issues:
         for issue in data_issues:
             st.caption('• ' + issue)
 
-m1,m2,m3,m4=st.columns([1.1,1,1,1])
-m1.metric('KIS 조회 현재가' if kis_snapshot else '최근 확인 종가',
-          fmt(kis_snapshot.get('price') if kis_snapshot else price,'원',0),
-          fmt(kis_snapshot.get('delta') if kis_snapshot else change,'%',2) if (kis_snapshot.get('delta') if kis_snapshot else change) is not None else None)
-m2.metric('잠정 점수' if scores['partial'] else '종합 점수',fmt(scores['total'],' / 100점',1),help='실제 데이터가 있는 항목의 가중평균. 투자 수익률 예측치가 아닙니다.')
-m3.metric('평가 데이터 충족률',f"{scores['coverage']:g}%",help='전체 100점 배점 중 실제 평가한 배점의 합계이며, 밸류에이션은 세부 항목별로 계산합니다.')
-m4.metric('종합 의견','판단 보류' if scores['coverage'] < 50 else scores['label'])
+with st.container(key='hv_analyze_legacy_metrics'):
+    m1,m2,m3,m4=st.columns([1.1,1,1,1])
+    m1.metric('KIS 조회 현재가' if kis_snapshot else '최근 확인 종가',
+              fmt(kis_snapshot.get('price') if kis_snapshot else price,'원',0),
+              fmt(kis_snapshot.get('delta') if kis_snapshot else change,'%',2) if (kis_snapshot.get('delta') if kis_snapshot else change) is not None else None)
+    m2.metric('잠정 점수' if scores['partial'] else '종합 점수',fmt(scores['total'],' / 100점',1),help='실제 데이터가 있는 항목의 가중평균. 투자 수익률 예측치가 아닙니다.')
+    m3.metric('평가 데이터 충족률',f"{scores['coverage']:g}%",help='전체 100점 배점 중 실제 평가한 배점의 합계이며, 밸류에이션은 세부 항목별로 계산합니다.')
+    m4.metric('종합 의견','판단 보류' if scores['coverage'] < 50 else scores['label'])
 if scores['partial']:
     st.warning(f"산출 가능한 평가영역 배점이 {scores['coverage']}%로 제한됩니다. 종합 점수는 잠정치이며 모든 항목이 있는 종목과 직접 비교하지 마세요.")
 
