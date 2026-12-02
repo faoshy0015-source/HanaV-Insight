@@ -5,7 +5,7 @@ import os
 import streamlit as st
 
 st.set_page_config(page_title="HanaV Insight",page_icon="📊",layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 
 # Register routes on EVERY run, including unauthenticated sessions.
 # Otherwise st.stop() on the login screen prevents Streamlit from knowing
@@ -139,6 +139,73 @@ try:
     record_usage(page.title, _secret)
 except Exception:
     pass  # Analytics must not interrupt the core app.
+
+# Shared responsive shell; keep page data and widgets unchanged.
+# CSS viewport detection also works when a phone uses desktop user-agent.
+with st.container(key="hv_view_switch"):
+    mode = st.radio("화면 모드", ["자동 전환", "모바일 보기", "PC 버전 보기"],
+                    horizontal=True, key="_hv_view_widget", label_visibility="collapsed",
+                    index=["자동 전환", "모바일 보기", "PC 버전 보기"].index(
+                        st.session_state.get("_hv_view_mode", "자동 전환")))
+    st.session_state["_hv_view_mode"] = mode
+
+_mobile_css = """
+.stMainBlockContainer {padding-left:12px!important;padding-right:12px!important;
+ padding-top:3.5rem!important;padding-bottom:100px!important;max-width:760px!important}
+.stMain [data-testid="stHorizontalBlock"] {flex-wrap:wrap!important;gap:8px!important}
+.stMain [data-testid="stColumn"] {flex:1 1 100%!important;width:100%!important;min-width:0!important}
+.stMain [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]):not(:has(> [data-testid="stColumn"] [data-testid="stDataFrame"])) > [data-testid="stColumn"] {flex:1 1 calc(50% - 8px)!important;width:calc(50% - 8px)!important}
+.stMain [data-testid="stMetric"] {border:1px solid #bfdcd4;border-radius:12px;padding:10px;background:rgba(0,136,120,.045);min-width:0}
+.stMain [data-testid="stMetricValue"] {font-size:clamp(18px,5vw,26px)!important}
+.stMain h1 {font-size:25px!important;overflow-wrap:anywhere}
+.stMain h2 {font-size:21px!important;overflow-wrap:anywhere}
+.stMain h3 {font-size:17px!important;overflow-wrap:anywhere}
+.stMain [data-testid="stDataFrame"], .stMain [data-testid="stPlotlyChart"] {max-width:100%!important;min-width:0!important}
+.stMain [data-testid="stMarkdownContainer"] table {display:block;max-width:100%;overflow-x:auto}
+.stMain button {min-height:40px}
+.stMain input {font-size:16px!important}
+.stMain [data-baseweb="tab-list"] {overflow-x:auto;flex-wrap:nowrap}
+.stMain [data-baseweb="tab"] {white-space:nowrap}
+.st-key-hv_view_switch [role="radiogroup"] {display:flex;flex-wrap:wrap;gap:6px}
+.st-key-hv_mobile_nav {display:block!important;position:fixed!important;bottom:0;left:0;right:0;z-index:999;
+ background:var(--background-color,#fff);border-top:1px solid #80bcb0;
+ padding:6px 8px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px #003b3319}
+.st-key-hv_mobile_nav [data-testid="stHorizontalBlock"] {display:flex!important;flex-wrap:nowrap!important;gap:2px!important}
+.st-key-hv_mobile_nav [data-testid="stColumn"] {flex:1 1 0!important;width:0!important;min-width:0!important}
+.st-key-hv_mobile_nav a {padding:4px 1px!important;justify-content:center!important;flex-direction:column!important;gap:1px!important}
+.st-key-hv_mobile_nav a p {font-size:10px!important;white-space:nowrap!important}
+.st-key-hv_mobile_nav a[aria-current="page"] {background:#00887822;border-radius:8px;color:#008878!important}
+.st-key-hv_mobile_nav [data-testid="stVerticalBlock"] {gap:3px!important}
+.st-key-hv_mobile_extra {display:block!important}
+"""
+# A desktop-like layout on a narrow viewport retains columns and allows scrolling.
+_pc_css = """
+.stMainBlockContainer {min-width:980px!important;max-width:none!important}
+.stMain {overflow-x:auto!important}
+.stMain [data-testid="stHorizontalBlock"] {flex-wrap:nowrap!important}
+.stMain [data-testid="stColumn"] {flex-shrink:1!important;min-width:0!important}
+"""
+st.markdown("<style>.st-key-hv_mobile_nav,.st-key-hv_mobile_extra{display:none}"
+            + (_mobile_css if mode == "모바일 보기" else
+               "@media(max-width:760px){" + _mobile_css + "}" if mode == "자동 전환" else
+               "@media(max-width:760px){" + _pc_css + "}")
+            + "</style>", unsafe_allow_html=True)
+
+with st.container(key="hv_mobile_nav"):
+    nav_columns = st.columns(5, gap="small")
+    for col, path, label, icon in zip(nav_columns,
+        ["pages/2_시장_대시보드.py", "stock_analyze.py",
+         "pages/0_전종목_수급_레이더.py", "pages/1_수급_전환_검색.py", "etf_finder.py"],
+        ["시장", "분석", "수급", "전환", "ETF"],
+        ["📊", "🔎", "📡", "🔄", "📈"]):
+        with col:
+            st.page_link(path, label=label, icon=icon, use_container_width=True)
+
+with st.container(key="hv_mobile_extra"):
+    with st.expander("뉴스 · 선물 · 추가 메뉴"):
+        st.page_link("pages/4_뉴스센터.py", label="실시간 뉴스센터", icon="📰")
+        st.page_link("pages/3_선물_시그널_레이더.py", label="선물 시그널 레이더", icon="🚨")
+        st.caption("페이지별 설정과 로그아웃은 좌측 메뉴에서 이용할 수 있습니다.")
 
 with st.sidebar:
     st.markdown('<div class="insight-nav-brand">📊 HanaV <strong>Insight</strong></div>'
