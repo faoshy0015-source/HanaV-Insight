@@ -174,7 +174,7 @@ def secret(name):
 # Password is read only from Streamlit Secrets, never from GitHub files.
 from krx_auth import configure_streamlit_krx
 KRX_LOGIN_READY = configure_streamlit_krx(st)
-from trading_sidebar import render_trading_sidebar
+from trading_sidebar import render_trading_sidebar, load_stock_master
 render_trading_sidebar()
 @st.cache_data(ttl=21600,show_spinner=False)
 def cached_kis_token(appkey,secret):return get_kis_access_token(appkey,secret)
@@ -273,7 +273,9 @@ st.markdown('''<div class="brand"><div class="eyebrow">INDEPENDENT STOCK RESEARC
 <h1>Analyze <span style="font-size:15px;color:#668879">· Stock Analyzer</span></h1><p>주가 · 기업실적 · 밸류에이션 · 수급 · 뉴스 · 종합 평가 &nbsp; · &nbsp; CREATED BY K.H.AHN</p></div>''',unsafe_allow_html=True)
 
 def _sync_analyzer_query_from_input():
-    st.session_state["query"] = st.session_state["analyzer_main_search"]
+    st.session_state["query"] = str(st.session_state["analyzer_main_search"]).strip()
+    st.session_state["_insight_global_query"] = st.session_state["query"]
+    st.session_state.pop("hanav_sidebar_selected_stock", None)
 
 
 with st.sidebar:
@@ -282,9 +284,10 @@ with st.sidebar:
     incoming_query = st.session_state.get("query", "005930")
     if st.session_state.get("analyzer_main_search") != incoming_query:
         st.session_state["analyzer_main_search"] = incoming_query
-    q=st.text_input('종목명 또는 6자리 종목코드', key="analyzer_main_search",
-                    placeholder='예: 삼성전자 또는 005930',
-                    on_change=_sync_analyzer_query_from_input)
+    st.text_input('종목명 또는 6자리 종목코드', key="analyzer_main_search",
+                  placeholder='예: 삼성전자 또는 005930',
+                  on_change=_sync_analyzer_query_from_input)
+    q = str(st.session_state.get("query", "005930")).strip()
     api_key=secret('DART_API_KEY')
     kis_key=secret('KIS_APP_KEY')
     kis_secret=secret('KIS_APP_SECRET')
@@ -333,11 +336,47 @@ with st.sidebar:
 base=seed_listing()
 extra=st.session_state.get('krx_listing',pd.DataFrame())
 dart_list=st.session_state.get('dart_listing',pd.DataFrame())
+columns=['code','name','market']
+# The global search must not depend on an administrator refreshing the list.
+# Reuse the same official KIS master used by the Trading sidebar.
+master=pd.DataFrame(columns=columns)
+if q:
+    try:
+        with st.spinner('KOSPI·KOSDAQ 전체 종목 확인 중...'):
+            master=load_stock_master()
+    except Exception:
+        pass
 if not extra.empty:
-    base=pd.concat([base,extra],ignore_index=True).drop_duplicates('code',keep='last')
+    base=pd.concat([base,extra[columns]],ignore_index=True).drop_duplicates('code',keep='last')
+if not master.empty:
+    base=pd.concat([base,master[columns]],ignore_index=True).drop_duplicates('code',keep='last')
+# If KIS is unavailable or a market is missing, or a name/code is not found,
+# use the KRX listing automatically (cached by the existing adapter).
+is_code=q.isdigit() and len(q)<=6
+has_match=bool(base['code'].eq(q.zfill(6)).any()) if is_code else bool(q and base['name'].str.casefold().eq(q.casefold()).any())
+if q and (not {'KOSPI','KOSDAQ'}.issubset(set(master['market'])) or not has_match):
+    try:
+        fallback=cached_listing()
+        if not fallback.empty:
+            base=pd.concat([fallback[columns],base],ignore_index=True).drop_duplicates('code',keep='last')
+    except Exception:
+        pass
 if not dart_list.empty:
     dl=dart_list.copy();dl['market']='DART 상장기업'
-    base=pd.concat([base,dl[['code','name','market']]],ignore_index=True).drop_duplicates('code',keep='first')
+    base=pd.concat([base,dl[columns]],ignore_index=True).drop_duplicates('code',keep='first')
+# When both market masters fail to resolve a name, try the DART company list
+# before reporting a miss; never substitute the previous analysis.
+if q and not is_code and not base['name'].str.contains(q,case=False,regex=False,na=False).any() and api_key and dart_list.empty:
+    try:
+        with st.spinner('DART 상장기업 목록 확인 중...'):
+            dart_list,dart_error=cached_corp_codes(api_key)
+        st.session_state['dart_load_error']=dart_error
+        if not dart_list.empty:
+            st.session_state['dart_listing']=dart_list
+            dl=dart_list.copy();dl['market']='DART 상장기업'
+            base=pd.concat([base,dl[columns]],ignore_index=True).drop_duplicates('code',keep='first')
+    except Exception:
+        pass
 
 # Preserve the official KIS master name and market for a stock selected in
 # HanaV Trading-style sidebar search, even when the optional KRX/DART listing
@@ -361,11 +400,17 @@ if resolved is None and q.strip():
     matches=base[base['name'].str.contains(q.strip(),case=False,regex=False,na=False)].head(100)
     if not matches.empty:
         choices=[f'{row["name"]} ({row["code"]})' for _,row in matches.iterrows()]
-        selected=st.selectbox('일치하는 종목 선택',choices,index=0)
+        if len(choices)==1:
+            selected=choices[0]
+        else:
+            selected=st.selectbox('일치하는 종목 선택',choices,index=None,key=f'_analysis_match_{q}')
+        if selected is None:
+            st.info('분석할 종목을 선택해 주세요.')
+            st.stop()
         resolved=find_instrument(selected.rsplit('(',1)[-1].rstrip(')'),base)
 
 if not resolved:
-    st.warning('종목을 찾지 못했습니다. 6자리 종목코드를 입력하거나 왼쪽에서 종목 목록을 불러오세요.')
+    st.warning(f'검색어 "{q}"에 해당하는 종목을 찾지 못했습니다. 종목명 또는 6자리 종목코드를 확인해 주세요. 전체 종목 목록 연결이 일시적으로 제한될 수 있습니다.')
     st.stop()
 
 data_issues = []
