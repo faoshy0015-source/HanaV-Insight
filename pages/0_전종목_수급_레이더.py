@@ -362,6 +362,11 @@ if report:
                 "등락률(%)": r["price_change_pct"],
                 "20일 평균가 대비(%)": r["ma20_gap_pct"],
             } for r in items])
+            from mobile_summary import cards as mobile_cards
+            mobile_cards(display, "수급 전환 주요 종목", "종목명",
+                         [("시장","시장"),("수급 유형","수급 유형"),("전환 강도","전환 강도"),
+                          ("외국인+기관 순매수(억)","외국인+기관 순매수 (억)"),("개인 순매도(억)","개인 순매도 (억)")])
+
             st.dataframe(display, hide_index=True, use_container_width=True,
                          height=min(670, 44 + 35 * (len(display) + 1)))
             st.download_button(
