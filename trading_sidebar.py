@@ -599,20 +599,24 @@ def render_stock_search_sidebar():
         "검색 결과", options, key="hanav_sidebar_search_result",
     )
     st.caption(f"검색 결과 {len(hits):,}개 표시 (최대 100개)")
-    if st.button(
-        "🔎 선택 종목 분석하기",
-        use_container_width=True,
-        key="hanav_sidebar_open_analysis",
-    ):
+    def _open_selected_stock():
         code = selected.split(" | ", 1)[0]
         selected_row = hits[hits["code"] == code].iloc[0]
         st.session_state["query"] = code
+        st.session_state["_insight_global_query"] = str(selected_row["name"])
         st.session_state["hanav_sidebar_selected_stock"] = {
             "code": code,
             "name": str(selected_row["name"]),
             "market": str(selected_row["market"]),
         }
-        st.switch_page("app.py")
+        st.session_state["_insight_open_analyzer"] = True
+
+    st.button(
+        "🔎 선택 종목 분석하기",
+        use_container_width=True,
+        key="hanav_sidebar_open_analysis",
+        on_click=_open_selected_stock,
+    )
 
 
 def render_trading_sidebar():
