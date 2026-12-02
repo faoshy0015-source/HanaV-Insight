@@ -617,6 +617,10 @@ m4.metric('종합 의견','판단 보류' if scores['coverage'] < 50 else scores
 if scores['partial']:
     st.warning(f"산출 가능한 평가영역 배점이 {scores['coverage']}%로 제한됩니다. 종합 점수는 잠정치이며 모든 항목이 있는 종목과 직접 비교하지 마세요.")
 
+from mobile_summary import cards as mobile_cards
+mobile_cards(pd.DataFrame(scores['rows']), '핵심 평가 항목', 'category',
+             [('score','영역 점수'),('covered_weight','검증 배점'),('weight','전체 배점')])
+
 st.markdown('#### 증권사 목표주가 비교')
 if target_summary['average'] is not None:
     a1,a2,a3=st.columns(3)
