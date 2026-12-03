@@ -3,6 +3,8 @@ name: HanaV Insight integration validation
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -23,6 +25,9 @@ jobs:
           root=Path(".")
           router=(root/"app.py").read_text(encoding="utf-8")
           routes=[
+              "pages/5_실시간_마켓보드.py",
+              "pages/4_뉴스센터.py",
+              "pages/3_선물_시그널_레이더.py",
               "etf_finder.py",
               "pages/2_시장_대시보드.py",
               "stock_analyze.py",
@@ -32,7 +37,7 @@ jobs:
           for route in routes:
               assert (root/route).is_file(), f"Missing page: {route}"
               assert f'st.Page("{route}"' in router, f"Missing route: {route}"
-          assert router.count("st.Page(")==5
+          assert router.count("st.Page(")==8
           assert 'position="hidden"' in router
           assert "APP_PASSWORD" in router
           for path in root.rglob("*.py"):
@@ -40,3 +45,6 @@ jobs:
                   ast.parse(path.read_text(encoding="utf-8"),filename=str(path))
           print("HanaV Insight routing and Python syntax verified.")
           PY
+
+      - name: Market board offline tests
+        run: python -m unittest -v test_marketboard_engine

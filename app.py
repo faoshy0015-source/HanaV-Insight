@@ -12,6 +12,7 @@ st.set_page_config(page_title="HanaV Insight",page_icon="📊",layout="wide",
 # /analyze, /etf, etc., and causes "Page not found" after a deployment.
 pages=[
     st.Page("pages/2_시장_대시보드.py",title="시장 대시보드",icon="📊",default=True),
+    st.Page("pages/5_실시간_마켓보드.py",title="실시간 마켓보드",icon="⚡",url_path="market-board"),
     st.Page("pages/4_뉴스센터.py",title="실시간 뉴스센터",icon="📰",url_path="news-center"),
     st.Page("etf_finder.py",title="ETF Finder",icon="📈",url_path="etf"),
     st.Page("stock_analyze.py",title="Analyze",icon="🔎",url_path="analyze"),
@@ -202,7 +203,8 @@ with st.container(key="hv_mobile_nav"):
             st.page_link(path, label=label, icon=icon, use_container_width=True)
 
 with st.container(key="hv_mobile_extra"):
-    with st.expander("뉴스 · 선물 · 추가 메뉴"):
+    with st.expander("마켓보드 · 뉴스 · 선물"):
+        st.page_link("pages/5_실시간_마켓보드.py", label="실시간 마켓보드", icon="⚡")
         st.page_link("pages/4_뉴스센터.py", label="실시간 뉴스센터", icon="📰")
         st.page_link("pages/3_선물_시그널_레이더.py", label="선물 시그널 레이더", icon="🚨")
         st.caption("페이지별 설정과 로그아웃은 좌측 메뉴에서 이용할 수 있습니다.")
@@ -216,6 +218,7 @@ with st.sidebar:
 with st.sidebar:
     for path,title,icon in (
         ("pages/2_시장_대시보드.py","시장 대시보드","📊"),
+        ("pages/5_실시간_마켓보드.py","실시간 마켓보드","⚡"),
         ("pages/4_뉴스센터.py","실시간 뉴스센터","📰"),
         ("etf_finder.py","ETF Finder","📈"),
         ("stock_analyze.py","Analyze","🔎"),
