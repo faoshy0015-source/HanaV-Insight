@@ -62,7 +62,7 @@ def open_analyze(code):
     st.switch_page("stock_analyze.py")
 
 st.title("⚡ 실시간 마켓보드")
-st.caption("V3.1 · KRX 순간 거래 집중 감지 · 코스피·코스닥 별도 탐색 + 최대 20종목 실시간 체결")
+st.caption("V3.2 · KRX 순간 거래 집중 감지 · 코스피·코스닥 별도 탐색 + 최대 20종목 실시간 체결")
 st.info("시장 전체 틱 감시가 아닌 순위 API 선별 감시입니다. 실제 체결은 웹소켓 수신 시에만 표시하며 주문 기능은 없습니다.")
 key,secret=setting("KIS_APP_KEY"),setting("KIS_APP_SECRET")
 if not key or not secret:
@@ -75,9 +75,9 @@ with st.expander("⚙️ 감지 조건",expanded=False):
     min_amt=b.number_input("구간 거래대금(억원)",min_value=0.1,max_value=1000.0,value=3.0,step=0.5)
     a,b=st.columns(2)
     min_vol=a.number_input("구간 거래량(주)",min_value=1000,value=50000,step=1000)
-    min_ratio=b.number_input("직전 60초 대비 거래속도(배)",min_value=1.0,value=5.0,step=0.5)
+    min_ratio=b.number_input("직전 60초 평균 대비 거래량(배)",min_value=1.0,value=5.0,step=0.5)
     min_block=st.number_input("단일 체결금액(억원)",min_value=0.1,value=1.0,step=0.1)
-    st.caption("하나라도 충족하면 포착 · 거래속도는 직전 60초의 평균 속도와 비교, 충분한 수신 이력 필요")
+    st.caption("하나라도 충족하면 포착 · 급증률은 동일 시간으로 환산한 직전 60초 평균 거래량 대비 배수 · 비교 자료 필요")
 
 auto=st.toggle("장중 자동 갱신 (5초 화면 / 15초 순위)",value=True,key="mb_auto")
 sort=st.radio("정렬",["순간 거래대금","순간 거래량","거래량 급증률","최근 체결"],horizontal=True)
@@ -99,7 +99,7 @@ def render():
     if rejected: st.warning(f"웹소켓 구독 거절 {rejected}건 · API 동시 구독 조건 확인")
     if not session_open(): st.info("정규장 외 시간입니다. 순위는 마지막 제공 자료일 수 있으며 순간 체결은 표시하지 않습니다.")
     elif not auto: st.info("자동 갱신 중지 · 실시간 연결은 다른 접속자가 없으면 자동 종료됩니다.")
-    elif not live: st.info("실시간 체결 수신/집계 대기 중 · 아래 조회간 변화 순위는 별도로 표시됩니다.")
+    elif not live: st.info("실시간 체결 수신 대기 중 · 아래 순간 거래 집중 종목(10초 환산)에서 확인할 수 있습니다.")
     alerts=[r for r in live if r["amount"]>=min_amt*1e8 or r["volume"]>=min_vol
             or (r["ratio"] is not None and r["ratio"]>=min_ratio) or r["largest"]>=min_block*1e8]
     field={"순간 거래대금":"amount","순간 거래량":"volume","거래량 급증률":"ratio","최근 체결":"trade_time"}[sort]
@@ -120,7 +120,8 @@ def render():
                     "등락률(%)":r["pct"]} for i,r in enumerate(top,1)]),hide_index=True,use_container_width=True)
         st.caption("설정 조건 미충족 종목도 실제 수신 데이터가 있으면 TOP 10에 표시됩니다.")
     st.markdown("**설정 조건 충족 종목**")
-    if not alerts: st.caption("현재 감지 조건을 충족한 실시간 체결 없음")
+    if not live: st.caption("실시간 체결 데이터 미수신 또는 집계 대기")
+    elif not alerts: st.caption("현재 감지 조건을 충족한 실시간 체결 없음")
     mode=st.session_state.get("_hv_view_mode","자동 전환")
     if alerts:
         # CSS switches the same alert cards to desktop grid; mobile stays one column.
@@ -147,24 +148,37 @@ def render():
             "최대 체결(억)":round(r["largest"]/1e8,2),"체결강도":r["strength"]} for r in alerts])
         with st.expander("체결 상세 표"):
             st.dataframe(frame,hide_index=True,use_container_width=True)
-    st.subheader("⚡ 거래 집중 후보 · 순위 조회간 변화")
-    st.caption("실제 체결이 아닌 KIS 누적값 차분 · 15초 전후의 조회 간 증가량 · 속도 비교는 실제 경과시간으로 보정")
+    st.subheader("⚡ 순간 거래 집중 종목")
+    st.caption("약 15초 간격으로 조회한 거래 증가분을 10초 기준으로 환산한 추정값입니다. 실제 최근 10초 체결값과 다릅니다.")
     if movers:
-        tab1,tab2,tab3=st.tabs(["거래대금 속도 TOP 15","거래량 속도 TOP 15","거래량 급증 TOP 15"])
+        tab1,tab2,tab3=st.tabs(["순간 거래대금 TOP 15","순간 거래량 TOP 15","거래량 급증률 TOP 15"])
         for tab,field_move in [(tab1,"amount_speed"),(tab2,"volume_speed"),(tab3,"ratio")]:
             with tab:
                 selected=sorted((r for r in movers if r[field_move] is not None),
                                 key=lambda r:r[field_move],reverse=True)[:15]
-                if not selected: st.caption("비교 기준 수집 중")
+                if not selected: st.caption("급증률 비교 자료 수집 중 · 거래대금·거래량 탭은 먼저 확인할 수 있습니다.")
                 else:
-                    st.dataframe(pd.DataFrame([{"순위":i,"종목":r["name"],"코드":r["code"],
-                        "증가 거래대금(억)":round(r["delta_amount"]/1e8,2),
-                        "증가 거래량(주)":int(r["delta_volume"]),
-                        "10초 환산 대금(억)":round(r["amount_speed"]/1e8,2),
-                        "10초 환산 거래량":round(r["volume_speed"]),
-                        "이전 거래속도 대비(배)":round(r["ratio"],2) if r["ratio"] is not None else None,
-                        "실제 조회간격(초)":round(r["seconds"],1),"등락률(%)":r["pct"]}
-                        for i,r in enumerate(selected,1)]),hide_index=True,use_container_width=True)
+                    frame=pd.DataFrame([{"순위":i,"종목명":r["name"],
+                        "순간 거래대금(억)":round(r["amount_speed"]/1e8,2),
+                        "순간 거래량(주)":round(r["volume_speed"]),
+                        "거래량 급증률(배)":round(r["ratio"],2) if r["ratio"] is not None else None,
+                        "등락률(%)":r["pct"]}
+                        for i,r in enumerate(selected,1)])
+                    primary={"amount_speed":"순간 거래대금(억)","volume_speed":"순간 거래량(주)","ratio":"거래량 급증률(배)"}[field_move]
+                    order=["순위","종목명",primary]+[c for c in frame.columns if c not in ("순위","종목명",primary)]
+                    def tint(value):
+                        return "color:#c8102e" if pd.notna(value) and value>0 else "color:#1759b5" if pd.notna(value) and value<0 else ""
+                    styled=(frame[order].style
+                        .map(tint,subset=["등락률(%)"])
+                        .set_properties(subset=[primary],**{"color":"#008878","font-weight":"bold"})
+                        .format({"순간 거래대금(억)":"{:,.2f}","순간 거래량(주)":"{:,.0f}",
+                                 "거래량 급증률(배)":"{:.2f}","등락률(%)":"{:+.2f}"},na_rep="—"))
+                    st.dataframe(styled,hide_index=True,use_container_width=True)
+                    st.caption("10초 환산 · 급증률 5배 = 이전 평균 거래량의 5배")
+                    with st.expander("실제 조회 간 증가량 및 조회 간격"):
+                        st.dataframe(pd.DataFrame([{"종목명":r["name"],"증가 거래대금(억)":round(r["delta_amount"]/1e8,2),
+                            "증가 거래량(주)":int(r["delta_volume"]),"조회간격(초)":round(r["seconds"],1)}
+                            for r in selected]),hide_index=True,use_container_width=True)
     else:
         st.caption("연속 순위 조회가 2회 이상 완료되면 표시됩니다. 장외 및 미수신 데이터는 표시하지 않습니다.")
     st.subheader("🌐 업종 집중도")
@@ -190,7 +204,7 @@ def render():
                     "조회간 거래대금(억)":round(d["amount"]/1e8,2) if d else None,
                     "조회간격(초)":round(d["seconds"],1) if d else None})
             st.dataframe(pd.DataFrame(out),hide_index=True,use_container_width=True)
-    st.caption("순위 조회 간 차분은 실제 경과 초 기준이며 틱 데이터가 아닙니다. 거래증가율은 KIS 제공 지표입니다.")
+    st.caption("조회 간 증가량은 KIS 누적값의 차이이며 실시간 체결값과 구분됩니다. 거래증가율은 KIS 제공 지표입니다.")
     st.subheader("🔎 종목 상세 및 뉴스")
     all_rows={r["code"]:r for rows in groups.values() for r in rows}
     all_rows.update({r["code"]:r for r in alerts})
