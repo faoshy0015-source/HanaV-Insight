@@ -1,4 +1,4 @@
-"""Mobile-only summaries; existing tables and calculations remain authoritative."""
+"""Responsive sector cards and mobile summaries; existing calculations remain authoritative."""
 import html
 import pandas as pd
 import streamlit as st
@@ -6,7 +6,7 @@ import streamlit as st
 
 def _sector_cards(frame, title, limit, mode):
     colors = ["#dc163b", "#d95613", "#a66b00", "#43852e", "#008878", "#6753a3"]
-    icons = {"게임":"🎮", "미디어·엔터":"🎬", "전력기기":"⚡", "화장품":"💄", "통신":"📡", "반도체":"💾", "로봇":"⚙", "조선":"⚓", "바이오":"✚", "2차전지":"🔋", "지주·복합":"🏢", "자동차":"🚗", "방산":"🛡️", "은행":"🏦", "보험":"☂️", "증권":"📈", "철강":"🏭", "건설":"🏗️", "음식료":"🍽️", "인터넷":"🌐", "제약":"💊", "유통":"🛒", "화학":"🧪"}
+    icons = {"게임":"🎮", "미디어·엔터":"🎬", "전력기기":"⚡", "화장품":"💄", "통신":"📡", "반도체":"💾", "로봇":"⚙", "조선":"⚓", "바이오":"✚", "2차전지":"🔋", "지주·복합":"🏢", "자동차":"🚗", "방산":"🛡️", "은행":"🏦", "보험":"☂️", "증권":"📈", "철강":"🏭", "건설":"🏗️", "음식료":"🍽️", "인터넷":"🌐", "제약":"💊", "유통":"🛒", "화학":"🧪", "원전·에너지":"⚛️"}
     blocks = []
     for rank, (_, row) in enumerate(frame.head(limit).iterrows(), 1):
         name = str(row["업종"])
@@ -31,17 +31,24 @@ def _sector_cards(frame, title, limit, mode):
     .hv-sector-count b {color:#172c38;margin-left:4px}
     .hv-sector-summary h3 {font-size:17px;color:#008878;margin-bottom:4px}
     """
-    if mode == "자동 전환":
-        css += "@media(min-width:761px){.hv-sector-summary{display:none!important}.stElementContainer:has(.hv-sector-summary){display:none!important}}"
+    if mode != "모바일 보기":
+        css += """
+        .hv-sector-summary {container:hv-sector / inline-size}
+        @container hv-sector (min-width:780px) {
+            .hv-sector-grid {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px}
+        }
+        """
     st.markdown(f'<style>{css}</style><section class="hv-sector-summary"><h3>{html.escape(title)}</h3><div class="hv-sector-grid">{"".join(blocks)}</div><small>대표주 표본 단순평균 · 공식 업종지수 아님 · {min(limit,len(frame))}/{len(frame)}개 업종</small></section>', unsafe_allow_html=True)
 
 
 def cards(frame, title, name, fields, limit=6):
     mode = st.session_state.get("_hv_view_mode", "자동 전환")
-    if mode == "PC 버전 보기" or frame is None or frame.empty:
+    if frame is None or frame.empty:
         return
     if name == "업종" and {"업종", "평균등락률", "종목수"}.issubset(frame.columns):
         _sector_cards(frame, title, limit, mode)
+        return
+    if mode == "PC 버전 보기":
         return
     def esc(value):
         return html.escape(str(value), quote=True)
