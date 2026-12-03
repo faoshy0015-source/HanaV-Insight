@@ -1,5 +1,5 @@
 import unittest
-from marketboard_engine import candidates, parse_ticks, metrics, snapshot_delta, FIELDS
+from marketboard_engine import candidates, parse_ticks, metrics, snapshot_delta, rank_movers, FIELDS
 
 class BoardTests(unittest.TestCase):
     def test_round_robin(self):
@@ -12,6 +12,14 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(len(parse_ticks(msg)),2)
         self.assertEqual(parse_ticks(msg)[0]["volume"],100)
         self.assertEqual(parse_ticks(msg[:-5]),[])
+    def test_rank_movers(self):
+        groups={"growth":[dict(code="a",name="A"),dict(code="b",name="B")]}
+        delta={"a":dict(seconds=10,volume=100,amount=100,ratio=2),
+               "b":dict(seconds=20,volume=500,amount=50,ratio=3)}
+        r=rank_movers(groups,delta)
+        self.assertEqual([x["code"] for x in r],["a","b"])
+        self.assertEqual(r[1]["volume_speed"],250)
+        self.assertEqual(list(candidates(groups,limit=2,movers=[r[1]])),["b","a"])
     def test_window(self):
         tick=dict(price=100,volume=60,pct=1,strength=120,trade_time="101010")
         r=metrics([(35,tick),(95,tick)],100,0,10)

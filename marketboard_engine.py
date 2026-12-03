@@ -28,10 +28,11 @@ def session_open():
 def rank_rows(key, secret, token):
     import requests
     groups, errors = {}, []
-    for label, mode in (("거래금액", "3"), ("거래증가율", "1"), ("평균거래량", "0")):
+    for label, market, mode in (("코스피 거래증가율","0001","1"), ("코스닥 거래증가율","1001","1"),
+                                ("코스피 거래금액","0001","3"), ("코스닥 거래금액","1001","3")):
         try:
             p = {"FID_COND_MRKT_DIV_CODE":"J", "FID_COND_SCR_DIV_CODE":"20171",
-                 "FID_INPUT_ISCD":"0000", "FID_DIV_CLS_CODE":"1", "FID_BLNG_CLS_CODE":mode,
+                 "FID_INPUT_ISCD":market, "FID_DIV_CLS_CODE":"1", "FID_BLNG_CLS_CODE":mode,
                  "FID_TRGT_CLS_CODE":"111111111", "FID_TRGT_EXLS_CLS_CODE":"0000000000",
                  "FID_INPUT_PRICE_1":"", "FID_INPUT_PRICE_2":"", "FID_VOL_CNT":"",
                  "FID_INPUT_DATE_1":""}
@@ -42,11 +43,12 @@ def rank_rows(key, secret, token):
             j = r.json()
             if str(j.get("rt_cd")) != "0": raise ValueError("rank rejected")
             rows = []
+            observed = time.monotonic()
             for v in j.get("output") or []:
                 code = str(v.get("mksc_shrn_iscd","")).strip()
                 name = str(v.get("hts_kor_isnm","")).strip()
                 if not re.fullmatch(r"\d{6}",code) or not name: continue
-                rows.append(dict(code=code,name=name,price=number(v.get("stck_prpr")),
+                rows.append(dict(code=code,name=name,observed=observed,price=number(v.get("stck_prpr")),
                     pct=number(v.get("prdy_ctrt")),volume=number(v.get("acml_vol")),
                     amount=number(v.get("acml_tr_pbmn")),growth=number(v.get("vol_inrt"))))
             groups[label] = rows[:30]
@@ -54,9 +56,12 @@ def rank_rows(key, secret, token):
             errors.append(label)
     return groups, errors
 
-def candidates(groups, limit=MAX_CODES):
+def candidates(groups, limit=MAX_CODES, movers=None):
     """Round robin: don't let large caps crowd out growth ranking."""
     ordered = {}
+    if movers:
+        for row in movers[:max(1,limit//2)]:
+            ordered.setdefault(row["code"],row)
     lists = list(groups.values())
     for i in range(max(map(len, lists), default=0)):
         for rows in lists:
@@ -73,10 +78,12 @@ def parse_ticks(message):
     try: count=int(parts[2])
     except ValueError: return []
     v=parts[3].split("^")
-    if count<1 or len(v)!=count*FIELDS: return []
+    if count<1 or len(v)%count: return []
+    width=len(v)//count
+    if width not in (45,FIELDS): return []
     out=[]
     for i in range(count):
-        f=v[i*FIELDS:(i+1)*FIELDS]
+        f=v[i*width:(i+1)*width]
         price,vol,cum=number(f[2]),number(f[12]),number(f[13])
         if not re.fullmatch(r"\d{6}",f[0]) or not re.fullmatch(r"\d{6}",f[1]): continue
         if price is None or vol is None or cum is None or min(price,vol,cum)<=0: continue
@@ -105,6 +112,22 @@ def snapshot_delta(old, new, elapsed):
     if None in (a,b,c,d) or b<a or d<c: return None
     return dict(seconds=elapsed,volume=b-a,amount=d-c)
 
+def rank_movers(groups, deltas):
+    """Actual snapshot differences, ranked by 10-second equivalent speed."""
+    combined={r["code"]:r for rows in groups.values() for r in rows}
+    out=[]
+    for code,d in deltas.items():
+        if code not in combined or d["seconds"]<=0 or not (d["amount"]>0 or d["volume"]>0):
+            continue
+        out.append(dict(**combined[code],**{"delta_volume":d["volume"],"delta_amount":d["amount"],
+                      "seconds":d["seconds"],"amount_speed":d["amount"]/d["seconds"]*10,
+                      "volume_speed":d["volume"]/d["seconds"]*10,"ratio":d.get("ratio")}))
+    # Take the strongest names from each speed ranking without duplicate subscriptions.
+    amount=sorted(out,key=lambda r:r["amount_speed"],reverse=True)
+    volume=sorted(out,key=lambda r:r["volume_speed"],reverse=True)
+    surge=sorted((r for r in out if r["ratio"] is not None),key=lambda r:r["ratio"],reverse=True)
+    return list(candidates({"amount":amount,"volume":volume,"surge":surge},limit=len(out)).values()) if out else []
+
 class Board:
     """One WebSocket per cached API credential pair; idle clients release the socket."""
     def __init__(self,key,secret):
@@ -124,6 +147,7 @@ class Board:
         self.rank_time=0
         self.rank_day=""
         self.rank_previous={}
+        self.rank_history={}
         self.rank_deltas={}
         self.rank_groups={}
         self.rank_errors=[]
@@ -135,15 +159,29 @@ class Board:
                 groups, errors = rank_rows(self.key,self.secret,token)
                 stamp=time.monotonic()
                 day=datetime.now(KST).strftime("%Y%m%d")
-                combined={v["code"]:v for rows in groups.values() for v in rows}
-                elapsed=stamp-self.rank_time
+                # Compare each code only within the same ranking endpoint and observation time.
+                combined={(label,v["code"]):v for label,rows in groups.items() for v in rows}
                 self.rank_deltas={}
+                if day!=self.rank_day or not session_open(): self.rank_history.clear()
                 if day==self.rank_day and session_open():
-                    for code,row in combined.items():
-                        if code in self.rank_previous:
-                            d=snapshot_delta(self.rank_previous[code],row,elapsed)
-                            if d: self.rank_deltas[code]=d
+                    for identity,row in combined.items():
+                        old=self.rank_previous.get(identity)
+                        if not old: continue
+                        elapsed=row["observed"]-old["observed"]
+                        d=snapshot_delta(old,row,elapsed)
+                        if not d: continue
+                        hist=self.rank_history.setdefault(identity,deque(maxlen=12))
+                        while hist and row["observed"]-hist[0][0]>90: hist.popleft()
+                        duration=sum(h[1] for h in hist)
+                        base=sum(h[2] for h in hist)/duration if duration>=40 else 0
+                        d["ratio"]=(d["volume"]/elapsed)/base if base>0 else None
+                        hist.append((row["observed"],elapsed,d["volume"]))
+                        code=row["code"]
+                        previous=self.rank_deltas.get(code)
+                        if not previous or row["observed"]>previous["observed"]:
+                            self.rank_deltas[code]=dict(d,observed=row["observed"])
                 self.rank_previous=combined
+                self.rank_history={k:v for k,v in self.rank_history.items() if k in combined}
                 self.rank_time,self.rank_day=stamp,day
                 self.rank_groups,self.rank_errors=groups,errors
             return self.rank_groups,self.rank_errors,dict(self.rank_deltas)
@@ -182,14 +220,17 @@ class Board:
                     self.active.clear(); self.rejected.clear()
                     self.ticks.clear(); self.started.clear(); self.last_cum.clear()
                 if not self.approval or time.monotonic()-self.approval_at>72000:
+                    with self.lock: self.status="웹소켓 승인키 요청"
                     r=requests.post(BASE+"/oauth2/Approval",json={"grant_type":"client_credentials",
                                     "appkey":self.key,"secretkey":self.secret},timeout=8)
                     r.raise_for_status()
                     self.approval=r.json()["approval_key"]
                     self.approval_at=time.monotonic()
-                ws=websocket.create_connection("ws://ops.koreainvestment.com:21000",
+                with self.lock: self.status="웹소켓 접속 시도"
+                ws=websocket.create_connection("ws://ops.koreainvestment.com:21000/tryitout",
                                                timeout=5,enable_multithread=True)
                 ws.settimeout(1)
+                with self.lock: self.status="접속 완료 · 체결 대기"
                 subscribed=set()
                 last_sync=0
                 while session_open() and time.monotonic()<self.until:
@@ -209,6 +250,7 @@ class Board:
                     try: msg=ws.recv()
                     except websocket.WebSocketTimeoutException: continue
                     if not msg: raise ConnectionError("closed")
+                    if isinstance(msg,bytes): msg=msg.decode("utf-8",errors="replace")
                     if msg.startswith("{"):
                         ack=json.loads(msg)
                         header=ack.get("header",{})
@@ -244,8 +286,8 @@ class Board:
                             while len(q)>100000:
                                 dropped=q.popleft()
                                 self.started[code]=max(self.started[code],dropped[0])
-            except Exception:
-                with self.lock: self.status="연결 중단 · 재시도"; self.active.clear()
+            except Exception as exc:
+                with self.lock: self.status="연결 중단 · 재시도 ("+type(exc).__name__+")"; self.active.clear()
                 time.sleep(8)
             finally:
                 if ws:
