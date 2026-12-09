@@ -291,7 +291,7 @@ if not _etf_app_password():
 if not st.session_state['_etf_authenticated']:
     st.markdown('''
     <div style="max-width:430px;margin:11vh auto 22px;text-align:center;">
-      <div style="font-size:34px;font-weight:950;color:#008878;">HanaV Insight</div>
+      <div style="font-size:34px;font-weight:950;color:#008878;">Market Insight</div>
       <div style="margin-top:7px;color:#536F64;font-size:13px;font-weight:650;">Private Investment Dashboard</div>
       <div style="margin-top:4px;color:#60766E;font-size:11px;">Designed &amp; Built by K.H. Ahn</div>
     </div>''', unsafe_allow_html=True)
@@ -4721,4 +4721,4 @@ with st.container(key='local_db_collapsible'):
                     st.warning(f'테마 매핑 미리보기를 불러오지 못했습니다: {_e}')
 
 
-st.markdown('<div class="hv-footer-signature">HanaV Insight · ETF Finder · <strong>Designed &amp; Built by K.H. Ahn</strong></div>', unsafe_allow_html=True)
+st.markdown('<div class="hv-footer-signature">Market Insight · ETF Finder · <strong>Designed &amp; Built by K.H. Ahn</strong></div>', unsafe_allow_html=True)

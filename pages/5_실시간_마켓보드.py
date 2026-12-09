@@ -1,4 +1,4 @@
-"""HanaV Insight Market Board v3.0 (read-only)."""
+"""Market Insight Market Board v3.0 (read-only)."""
 import os
 from html import escape
 import pandas as pd

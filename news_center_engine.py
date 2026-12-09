@@ -105,7 +105,7 @@ def item(title, link, source, category, kind, stamp=None, date="", name="", code
 def feed_rows(source):
     name,url,category,kind=source
     try:
-        response=requests.get(url,timeout=(4,9),headers={"User-Agent":"HanaV-Insight RSS reader/2.1"})
+        response=requests.get(url,timeout=(4,9),headers={"User-Agent":"Market Insight RSS reader/2.1"})
         response.raise_for_status()
         parsed=feedparser.parse(response.content)
         if not parsed.entries and not parsed.version:
@@ -206,7 +206,7 @@ def candidates(rows, minimum=4, watch="", minutes=90):
     return sorted(out,key=lambda r:(r["score"],sort_key(r)),reverse=True)
 
 def telegram(bot,chat,row):
-    msg="🔔 HanaV 뉴스 시그널\n"+row["source"]+" | "+", ".join(row["events"])+"\n"+row["title"]+"\n"+row["link"]+"\n키워드 탐지 · 투자판단 전 원문 확인"
+    msg="🔔 Market Insight · 뉴스 시그널\n"+row["source"]+" | "+", ".join(row["events"])+"\n"+row["title"]+"\n"+row["link"]+"\n키워드 탐지 · 투자판단 전 원문 확인"
     try:
         response=requests.post("https://api.telegram.org/bot"+bot+"/sendMessage",
             json={"chat_id":chat,"text":msg[:3800],"link_preview_options":{"is_disabled":True}},timeout=10)

@@ -1,4 +1,4 @@
-"""News Center page, routed by the authenticated HanaV Insight entrypoint."""
+"""News Center page, routed by the authenticated Market Insight entrypoint."""
 import os
 import re
 from html import escape
@@ -112,7 +112,7 @@ def news_table(rows):
     st.markdown(style+'<div class="nc-scroll"><table class="nc-table"><thead><tr>'+heading+'</tr></thead><tbody>'+"".join(lines)+'</tbody></table></div>',unsafe_allow_html=True)
 
 st.title("📰 실시간 뉴스센터")
-st.caption("HanaV Insight NEWS CENTER V2.1.1 · 제목 기반 정보 탐지 · HTS 전용 속보망과 동일한 속도/범위는 아님")
+st.caption("Market Insight NEWS CENTER V2.1.1 · 제목 기반 정보 탐지 · HTS 전용 속보망과 동일한 속도/범위는 아님")
 key=setting("DART_API_KEY")
 licensed=setting("NEWS_LICENSED_RSS_JSON")
 bot=setting("NEWS_TELEGRAM_BOT_TOKEN") or setting("RADAR_TELEGRAM_BOT_TOKEN")
@@ -128,7 +128,7 @@ with st.expander("뉴스 데이터 및 자동 알림 설정",expanded=False):
     send=st.checkbox("이 화면을 열어 둔 동안 공식 공시·허가 피드의 새 중요 알림 전송",value=False,disabled=not(bool(bot and chat)),key="news_alert_enable")
     st.caption("첫 조회는 기준점만 저장하고 과거 뉴스는 보내지 않습니다. 화면을 닫으면 화면 기반 알림은 멈춥니다. 별도 워커는 GitHub Actions 또는 PC에서 구동할 수 있습니다. 중복 방지를 위해 둘 중 하나만 사용하세요.")
     if st.button("텔레그램 연결 테스트",disabled=not(bool(bot and chat))):
-        ok=telegram(bot,chat,{"source":"테스트","events":["연결 확인"],"title":"HanaV 뉴스센터 연결 테스트","link":""})
+        ok=telegram(bot,chat,{"source":"테스트","events":["연결 확인"],"title":"Market Insight · 뉴스센터 연결 테스트","link":""})
         if ok: st.success("테스트 메시지 발송 성공")
         else: st.error("전송 실패 · 토큰/채팅 ID/네트워크 확인")
     if not send:
