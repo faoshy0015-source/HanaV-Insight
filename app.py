@@ -259,4 +259,10 @@ with st.sidebar:
             del st.session_state[key]
         st.rerun()
 
+# Legacy launchers can enter through app.py before the integrated routes exist.
+requested_page = st.session_state.pop("_insight_dashboard_destination", None)
+destination_paths = {"etf": "etf_finder.py", "analyze": "stock_analyze.py"}
+if requested_page in destination_paths and page.url_path != requested_page:
+    st.switch_page(destination_paths[requested_page])
+
 page.run()
