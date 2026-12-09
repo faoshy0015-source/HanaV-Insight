@@ -20,6 +20,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import requests
 import streamlit as st
+from streamlit.errors import StreamlitPageNotFoundError
 from data_sources import SEED, get_kis_access_token
 from sector_pulse import get_domestic_sector_pulse, _prices as _shared_sector_prices
 from market_insight import render_market_insight, fresh_news
@@ -32,15 +33,37 @@ st.markdown("""<div style="padding:16px 22px;border-radius:13px;background:linea
 <div style="font-size:13px;font-weight:700;opacity:.8;letter-spacing:1px;">STOCK · ETF · MARKET INTELLIGENCE</div>
 <div style="font-size:29px;font-weight:850;margin:3px 0 4px;">HanaV Insight <span style="font-size:16px;font-weight:500;">시장 대시보드</span></div>
 <div style="font-size:13px;opacity:.9;">ETF · 주식 · 수급 데이터를 한곳에서 탐색하고 분석합니다.</div></div>""", unsafe_allow_html=True)
+def _open_insight_page(path, destination):
+    try:
+        st.switch_page(path)
+    except StreamlitPageNotFoundError:
+        st.session_state["_insight_dashboard_destination"] = destination
+        try:
+            st.switch_page("app.py")
+        except StreamlitPageNotFoundError:
+            st.session_state.pop("_insight_dashboard_destination", None)
+            st.info("통합 메뉴에서 해당 기능을 열어 주세요.")
+
+
+def _insight_page_link(path, label, key, destination=None):
+    try:
+        st.page_link(path, label=label, use_container_width=True)
+    except StreamlitPageNotFoundError:
+        if destination is None:
+            return
+        if st.button(label, key=key, use_container_width=True):
+            _open_insight_page(path, destination)
+
+
 _insight_links = st.columns(4)
 with _insight_links[0]:
-    st.page_link("etf_finder.py", label="📈 ETF Finder 바로가기", use_container_width=True)
+    _insight_page_link("etf_finder.py", "📈 ETF Finder 바로가기", "dashboard_etf_link", "etf")
 with _insight_links[1]:
-    st.page_link("stock_analyze.py", label="🔎 개별종목 Analyze", use_container_width=True)
+    _insight_page_link("stock_analyze.py", "🔎 개별종목 Analyze", "dashboard_analyze_link", "analyze")
 with _insight_links[2]:
-    st.page_link("pages/0_전종목_수급_레이더.py", label="📡 전종목 수급 레이더", use_container_width=True)
+    _insight_page_link("pages/0_전종목_수급_레이더.py", "📡 전종목 수급 레이더", "dashboard_flow_link")
 with _insight_links[3]:
-    st.page_link("pages/1_수급_전환_검색.py", label="🔄 수급전환 검색", use_container_width=True)
+    _insight_page_link("pages/1_수급_전환_검색.py", "🔄 수급전환 검색", "dashboard_reversal_link")
 st.caption("시세·뉴스·수급 자료의 기준일과 데이터 출처를 각 영역에서 확인하세요. 확인되지 않은 수치는 표시하지 않습니다.")
 
 # Deliberately small, disclosed sample basket: not market-wide rankings.
@@ -210,7 +233,7 @@ def _tile_color(value):
 def _go_analyze(code):
     # The Analyze page reads this session value as its initial sidebar query.
     st.session_state["query"] = str(code)
-    st.switch_page("stock_analyze.py")
+    _open_insight_page("stock_analyze.py", "analyze")
 
 
 
@@ -575,8 +598,7 @@ if not etf_sector_live.empty:
                     "등락률(%)":st.column_config.NumberColumn(format="%+.2f")
                 }
             )
-            st.page_link("etf_finder.py",label="📈 ETF Finder에서 상세 분석",
-                         use_container_width=True)
+            _insight_page_link("etf_finder.py", "📈 ETF Finder에서 상세 분석", "dashboard_etf_detail", "etf")
 else:
     st.warning(
         "ETF 업종 분류 또는 시세가 확인되지 않아 ETF 히트맵을 표시하지 않습니다. "
