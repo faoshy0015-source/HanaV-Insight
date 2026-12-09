@@ -1,4 +1,4 @@
-"""HanaV Futures Radar Streamlit page (read-only)."""
+"""Market Insight · Futures Radar Streamlit page (read-only)."""
 import os
 import re
 import time
@@ -15,7 +15,7 @@ render_trading_sidebar()
 
 st.markdown("""<div style="padding:18px 24px;border-radius:13px;background:linear-gradient(110deg,#006b55,#06866d);color:white">
 <div style="font-size:12px;font-weight:700;letter-spacing:1px">DERIVATIVES · MARKET SIGNALS</div>
-<div style="font-size:29px;font-weight:850">HanaV Futures Radar</div>
+<div style="font-size:29px;font-weight:850">Market Insight · Futures Radar</div>
 <div>지수선물 · 주식선물 장중 이상징후 탐지</div></div>""",unsafe_allow_html=True)
 st.caption("KIS REST 조회 기반 · 실시간 체결 스트리밍 아님 · 주문 기능 없음 · 주간장 감시용")
 
@@ -142,7 +142,7 @@ with st.expander("🔔 휴대폰 알림 · 텔레그램",expanded=True):
     alert_news=st.toggle("신규 주요 뉴스 후보도 전송",value=False,disabled=not ready,key="radar_phone_news")
     st.caption("가격 신호는 동일 계약·유형별 10분 중복 제한. 뉴스는 별도 선택 시에만 전송. 이 페이지가 열린 동안 감시합니다.")
     if st.button("📲 휴대폰 테스트 알림 보내기",disabled=not ready,key="radar_phone_test"):
-        e={"key":"manual-test","title":"알림 연결 테스트","message":"HanaV Futures Radar의 테스트 메시지입니다. 실제 시장 신호가 아닙니다.","point":"휴대폰에서 알림 수신 여부 확인","time":now().isoformat(),"source":"시스템 테스트"}
+        e={"key":"manual-test","title":"알림 연결 테스트","message":"Market Insight · Futures Radar의 테스트 메시지입니다. 실제 시장 신호가 아닙니다.","point":"휴대폰에서 알림 수신 여부 확인","time":now().isoformat(),"source":"시스템 테스트"}
         status=deliver(bot,chat,e,30)
         if status=="sent": st.success("텔레그램 API 전송 성공. 휴대폰 알림을 확인하세요.")
         elif status=="duplicate": st.info("테스트는 30초 후 다시 가능합니다.")
@@ -217,7 +217,7 @@ def monitor():
             st.write(e["message"])
             st.caption(e["time"][11:19]+" · 중요도 "+str(e["score"])+" / 100 · "+e["source"])
             st.write("체크 포인트: "+e["point"])
-            st.code("HanaV 장중 시황 | "+e["title"]+"\n"+e["message"]+"\n"+e["point"]+"\n기준 "+e["time"]+" / "+e["source"],language=None)
+            st.code("Market Insight · 장중 시황 | "+e["title"]+"\n"+e["message"]+"\n"+e["point"]+"\n기준 "+e["time"]+" / "+e["source"],language=None)
     st.subheader("📰 신규 주요 뉴스 후보")
     queries=("코스피 선물 외국인","한국 증시 속보","한국은행 금리 환율","미국 증시 선물")+tuple(x.strip() for x in watch_news.split(",") if x.strip())[:4]
     news,ok=headlines(queries)

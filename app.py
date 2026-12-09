@@ -1,10 +1,10 @@
-"""HanaV Insight: combined ETF Finder and Stock Analyzer Streamlit entrypoint."""
+"""Market Insight: combined ETF Finder and Stock Analyzer Streamlit entrypoint."""
 from __future__ import annotations
 import hmac
 import os
 import streamlit as st
 
-st.set_page_config(page_title="HanaV Insight",page_icon="📊",layout="wide",
+st.set_page_config(page_title="Market Insight",page_icon="📊",layout="wide",
                    initial_sidebar_state="auto")
 
 # Register routes on EVERY run, including unauthenticated sessions.
@@ -107,7 +107,7 @@ if not password:
     st.stop()
 if not st.session_state.get("_etf_authenticated",False):
     st.markdown("""<div style="text-align:center;margin:10vh auto 25px">
-    <h1 style="color:#008878">📊 HanaV Insight</h1>
+    <h1 style="color:#008878">📊 Market Insight</h1>
     <p>ETF · 주식 통합 투자분석 플랫폼</p>
     <small>Designed &amp; Built by K.H. Ahn</small></div>""",unsafe_allow_html=True)
     _,center,_=st.columns([1,1.2,1])
@@ -210,7 +210,7 @@ with st.container(key="hv_mobile_extra"):
         st.caption("페이지별 설정과 로그아웃은 좌측 메뉴에서 이용할 수 있습니다.")
 
 with st.sidebar:
-    st.markdown('<div class="insight-nav-brand">📊 HanaV <strong>Insight</strong></div>'
+    st.markdown('<div class="insight-nav-brand">📊 Market <strong>Insight</strong></div>'
                 '<div class="insight-nav-subtitle">ETF · 주식 통합 투자분석 플랫폼</div>',
                 unsafe_allow_html=True)
     st.divider()
@@ -236,7 +236,7 @@ def _submit_global_search():
 
 a,b=st.columns([1.5,3.25],vertical_alignment="bottom")
 with a:
-    st.markdown('<div class="insight-global-label">HanaV Insight</div>',unsafe_allow_html=True)
+    st.markdown('<div class="insight-global-label">Market Insight</div>',unsafe_allow_html=True)
 with b:
     with st.form("_insight_global_search_form",border=False):
         search_col,submit_col=st.columns([2.6,.65],vertical_alignment="bottom")

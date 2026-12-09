@@ -31,7 +31,7 @@ render_trading_sidebar()
 
 st.markdown("""<div style="padding:16px 22px;border-radius:13px;background:linear-gradient(110deg,#006b55,#06866d);color:white;margin:0 0 14px;">
 <div style="font-size:13px;font-weight:700;opacity:.8;letter-spacing:1px;">STOCK · ETF · MARKET INTELLIGENCE</div>
-<div style="font-size:29px;font-weight:850;margin:3px 0 4px;">HanaV Insight <span style="font-size:16px;font-weight:500;">시장 대시보드</span></div>
+<div style="font-size:29px;font-weight:850;margin:3px 0 4px;">Market Insight <span style="font-size:16px;font-weight:500;">시장 대시보드</span></div>
 <div style="font-size:13px;opacity:.9;">ETF · 주식 · 수급 데이터를 한곳에서 탐색하고 분석합니다.</div></div>""", unsafe_allow_html=True)
 def _open_insight_page(path, destination):
     try:

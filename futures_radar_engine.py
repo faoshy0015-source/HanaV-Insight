@@ -219,7 +219,7 @@ def append_history(history,s):
     return recent[-2500:]
 
 def telegram(bot,chat,event):
-    msg="HanaV Futures Radar\n"+event["title"]+"\n"+event["message"]+"\n체크: "+event["point"]+"\n"+event["time"]+"\n"+event["source"]+"\n"+event.get("link","")
+    msg="Market Insight · Futures Radar\n"+event["title"]+"\n"+event["message"]+"\n체크: "+event["point"]+"\n"+event["time"]+"\n"+event["source"]+"\n"+event.get("link","")
     r=requests.post("https://api.telegram.org/bot"+bot+"/sendMessage",json={"chat_id":chat,"text":msg[:3800]},timeout=10)
     if not r.ok or not r.json().get("ok"): raise RuntimeError("알림 전송 실패")
 
