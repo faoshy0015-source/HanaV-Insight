@@ -485,7 +485,7 @@ m4.metric("시세 확인 종목", f"{len(quotes)}개")
 
 from mobile_summary import cards as mobile_cards
 mobile_cards(sector, "대표주 표본 강세 업종", "업종",
-             [("평균등락률","평균 등락률 (%)"),("종목수","확인 종목 수")])
+             [("평균등락률","평균 등락률 (%)"),("종목수","확인 종목 수")], sector_quotes=quotes)
 
 # Independent three-minute refresh for the market insight card.
 render_market_insight(scope, _market_quotes)
