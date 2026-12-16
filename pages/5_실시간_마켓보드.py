@@ -3,6 +3,7 @@ import os
 from html import escape
 import pandas as pd
 import streamlit as st
+import market_graphics as mg264
 from data_sources import get_kis_access_token, get_news
 from marketboard_engine import Board, candidates, rank_movers, session_open, MAX_CODES, KST
 from datetime import datetime
@@ -104,12 +105,13 @@ def render():
             or (r["ratio"] is not None and r["ratio"]>=min_ratio) or r["largest"]>=min_block*1e8]
     field={"순간 거래대금":"amount","순간 거래량":"volume","거래량 급증률":"ratio","최근 체결":"trade_time"}[sort]
     alerts.sort(key=lambda x:x[field] if x[field] is not None else -1,reverse=True)
-    m1,m2,m3=st.columns(3)
-    m1.metric("집중 감시 후보",len(desired))
-    m2.metric("실시간 조건 충족",len(alerts))
-    m3.metric("현재 구간 체결 확인",len(live))
+    mg264.cards(("집중 감시 후보",f"{len(desired):,}개"),
+                ("실시간 조건 충족",f"{len(alerts):,}개"),
+                ("현재 구간 체결 확인",f"{len(live):,}개"))
     st.subheader(f"🔥 최근 {window}초 실제 체결 포착")
     if live:
+        mg264.ranking(f"최근 {window}초 거래대금 상위 · 실제 체결",
+                      ((r["name"], r["amount"]/1e8) for r in live),"억",2)
         tab1,tab2=st.tabs(["순간 거래대금 TOP 10","순간 거래량 TOP 10"])
         for tab,field_live in [(tab1,"amount"),(tab2,"volume")]:
             with tab:
@@ -232,3 +234,4 @@ if auto:
 else:
     if st.button("순위 새로고침"): st.rerun()
     render()
+
