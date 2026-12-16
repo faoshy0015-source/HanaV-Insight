@@ -1,4 +1,5 @@
 import streamlit as st
+import market_graphics as mg264
 import altair as alt
 import os
 import hmac
@@ -3082,6 +3083,8 @@ def render_etf_detail(etf_code,key_prefix='detail'):
                 ):
                     detail_show=detail_show.drop(columns=['비중(%)'])
 
+                if {"구성종목","비중(%)"}.issubset(detail_show.columns):
+                    mg264.ranking("편입 비중 상위 · 막대는 1위 대비",zip(detail_show["구성종목"],detail_show["비중(%)"]),"%",2)
                 st.dataframe(
                     detail_show,
                     use_container_width=True,
@@ -3810,11 +3813,8 @@ _render_sector_momentum()
 
 
 with st.container(key='db_summary_cards'):
-    _s1,_s2,_s3,_s4=st.columns(4)
-    _s1.metric('저장 ETF',f"{_stats['etfs']:,}")
-    _s2.metric('구성종목',f"{_stats['holdings']:,}")
-    _s3.metric('기준일',_status.get('as_of','-'))
-    _s4.metric('DB 방식','SQLite')
+    mg264.cards(("저장 ETF",f"{_stats['etfs']:,}개"),("구성종목",f"{_stats['holdings']:,}개"),
+                ("기준일",_status.get('as_of','-')),("DB 방식","SQLite"))
 
 if _status.get('collected_at'):
     st.caption('실제 DB 수집 시각: '+str(_status['collected_at']))
@@ -4590,6 +4590,7 @@ with _domestic_tab:
             '출처: KRX / pykrx · 거래대금은 억원 단위, 30개 종목 모두 표 내부 스크롤로 확인'
         )
         st.caption('💡 ETF 행을 클릭하면 가격 차트와 구성종목을 바로 확인할 수 있습니다.')
+        mg264.ranking("국내 ETF · 거래대금 상위",zip(_turnover_rank["ETF명"],_turnover_rank["거래대금(억원)"]),"억")
         _kr_top30_event=st.dataframe(
             _turnover_rank,hide_index=True,use_container_width=True,height=580,
             column_config={
@@ -4644,6 +4645,7 @@ with _us_tab:
             '거래대금 = 종가 × 거래량 (추정치, 백만 USD)'
         )
         st.caption('💡 ETF 행을 클릭하면 가격 차트와 구성종목을 바로 확인할 수 있습니다.')
+        mg264.ranking("미국 ETF · 추정 거래대금 상위",zip(_us_rank_result["rows"]["티커"],_us_rank_result["rows"]["거래대금(백만달러)"]),"백만 USD")
         _us_top30_event=st.dataframe(
             _us_rank_result['rows'],hide_index=True,use_container_width=True,height=580,
             column_config={
