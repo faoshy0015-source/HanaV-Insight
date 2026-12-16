@@ -51,18 +51,48 @@ def summary(y, sector):
     render(body+f'<div class="strip"><div class="line sub">{legend}</div><div class="track">{bar}</div></div>')
 
 
-def sectors(frame):
+def _choose_group(key, name):
+    st.session_state[key] = name
+
+
+def sectors(frame, key):
     if frame.empty:
-        return
-    st.caption('당일 등락률 상위·하위 업종  |  색이 진할수록 변동폭이 큽니다. 금액은 5일 합산 순매수입니다.')
-    ordered = frame.sort_values('당일',ascending=False)
-    shown = pd.concat([ordered.head(4),ordered.tail(4)])
+        return None
+    if st.session_state.get(key) not in frame.index:
+        st.session_state[key] = None
+    active = st.session_state[key]
+    st.caption("카드를 누르면 해당 그룹의 전체 분석 종목이 열립니다. 색상은 당일 등락률, 금액은 5일 순매수입니다.")
+    if any(str(n).endswith(("기업부", "소속부없음)")) for n in frame.index):
+        st.caption("벤처기업부·우량기업부 등은 거래소 소속부 분류입니다.")
+    ordered = frame.sort_values("당일", ascending=False)
+    shown = pd.concat([ordered.head(4), ordered.tail(4)])
     shown = shown[~shown.index.duplicated()]
-    tiles = []
-    for name,r in shown.iterrows():
-        tiles.append(f'<div class="box sub" style="--bg:{color(r.당일)};--ink:white">{escape(str(name))}'
-                     f'<span class="big">{r.당일:+.2f}%</span>{r.순매수억:+,.1f}억 · {int(r.종목수)}종목</div>')
-    render('<div class="tiles">'+''.join(tiles)+'</div>')
+    css = """
+    .st-key-mi62groups [data-testid="stHorizontalBlock"]{gap:9px!important;flex-wrap:wrap!important}
+    .st-key-mi62groups [data-testid="stHorizontalBlock"] [data-testid="stColumn"]{flex:1 1 calc(25% - 9px)!important;min-width:0!important}
+    @media(max-width:760px){
+    .st-key-mi62groups [data-testid="stHorizontalBlock"] [data-testid="stColumn"]{flex:1 1 calc(50% - 9px)!important}}
+    .st-key-mi62groups button{border:0;border-radius:14px;min-height:114px;padding:12px;justify-content:flex-start;text-align:left}
+    .st-key-mi62groups button p{font-size:12px!important;color:white!important;text-align:left;overflow-wrap:anywhere;line-height:1.55}
+    .st-key-mi62groups button strong{font-size:20px;color:white}
+    .st-key-mi62groups button:hover{filter:brightness(1.1);box-shadow:0 3px 9px #15364833}
+    .st-key-mi62groups button:focus-visible{outline:3px solid #f0ad40}
+    """
+    with st.container(key="mi62groups"):
+        for i,(name,r) in enumerate(shown.iterrows()):
+            if i%4 == 0:
+                cols = st.columns(min(4,len(shown)-i))
+            selected = active == name
+            btn = f"mi62tile{i}"
+            css += f".st-key-{btn} button{{background:{color(r.당일)}!important;}}"
+            if selected:
+                css += f".st-key-{btn} button{{box-shadow:inset 0 0 0 3px #ffce70;}}"
+            title = ("✓ " if selected else "") + str(name)
+            label = f"{title}  \n**{r.당일:+.2f}%**  \n{r.순매수억:+,.1f}억 · {int(r.종목수)}종목 ›"
+            cols[i%4].button(label, key=btn, use_container_width=True,
+                             on_click=_choose_group, args=(key, name))
+    st.markdown("<style>"+css+"</style>",unsafe_allow_html=True)
+    return active
 
 
 def stocks(rows, title):

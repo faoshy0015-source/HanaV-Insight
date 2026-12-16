@@ -144,7 +144,7 @@ def counsel(code, r):
 
 st.markdown(
     """<div style="background:linear-gradient(112deg,#102944,#11455a);padding:22px 26px;border-radius:18px;color:white">
-<small style="color:#71e4ca;letter-spacing:2px">MARKET INSIGHT　 /　 2.6.2</small>
+<small style="color:#71e4ca;letter-spacing:2px">MARKET INSIGHT　 /　 2.6.3</small>
 <div style="font-size:26px;font-weight:750;margin:6px 0">오늘의 시장 점검</div>
 종가 기준 수급과 업종 흐름을 확인하고 상담을 준비하세요.</div>""",
     unsafe_allow_html=True,
@@ -250,6 +250,20 @@ def grid(z):
     )
 
 
+def group_rows(group):
+    rows = y.loc[y.sector == group]
+    st.subheader(f"{group} · {len(rows):,}종목")
+    st.caption("분석 대상 전체 · 최소 점수와 무관합니다. 아래에서 종목을 선택해 상세 분석을 열 수 있습니다.")
+    options = {"종합점수":"score", "당일 등락률":"day", "5일 순매수":"net", "거래대금 배수":"volume_ratio"}
+    order = st.radio("정렬 기준", list(options), horizontal=True, key="mi62order")
+    rows = rows.sort_values(options[order], ascending=False)
+    fields = ["name","score","day","week","F","I","net","volume_ratio","signal"]
+    view = rows[fields].rename(columns={**labels,"net":"합산5일억"}).round(2)
+    st.dataframe(view, use_container_width=True, height=min(420, 40+36*len(rows)),
+                 key="mi62members")
+    return rows
+
+
 z = y
 if mode == "종합 시그널":
     st.caption(
@@ -258,7 +272,11 @@ if mode == "종합 시그널":
     cut = st.slider("최소 점수", 0, 100, 60)
     z = y[y.score >= cut]
     grid(z)
-    visuals.sectors(sector)
+    selected_group = visuals.sectors(sector, "mi62signal")
+    if selected_group is not None:
+        st.button("선택 해제 · 전체 시그널로 돌아가기", on_click=visuals._choose_group,
+                  args=("mi62signal",None))
+        z = group_rows(selected_group)
 elif mode == "스마트머니":
     tag = st.selectbox("유형", ["전체", "매집 후보", "수급 이탈", "동반 매수"])
     days = st.select_slider("외국인 또는 기관 연속 순매수 일수", [0, 3, 5, 10])
@@ -276,11 +294,14 @@ elif mode == "업종 순환":
     if sector.empty:
         st.warning("업종 자료 미수신")
         st.stop()
-    visuals.sectors(sector)
+    visuals.sectors(sector, "mi62rotation")
+    group = st.selectbox("그룹 선택", sector.index, key="mi62rotation")
+    if group is None:
+        group = sector.index[0]
+    z = group_rows(group)
     with st.expander("5일 순매수 상위 10개 업종 · 억원"):
         st.bar_chart(sector.head(10)["순매수억"])
     st.dataframe(sector.round(2), use_container_width=True)
-    group = st.selectbox("업종별 종합점수 상위 5개", sector.index)
     members = y.index[y.sector == group]
     prices = st.session_state.get("miTrend")
     if prices is not None:
@@ -295,8 +316,7 @@ elif mode == "업종 순환":
             )
         )
         st.caption("20거래일 누적 등락률(%) · 현재 분석 가능 종목 기준")
-    z = y[y.sector == group].head(5)
-    grid(z)
+    st.download_button("그룹 전체 CSV", z[[k for k in labels if k in z]].rename(columns=labels).to_csv().encode("utf-8-sig"),f"group-{day}.csv")
 elif mode == "보유·상담":
     st.caption("현재 세션에서만 보관합니다. 고객명·계좌정보는 입력하지 마세요.")
     book = st.session_state.setdefault("book26", {})
