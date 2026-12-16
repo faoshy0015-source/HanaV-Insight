@@ -144,7 +144,7 @@ def counsel(code, r):
 
 st.markdown(
     """<div style="background:linear-gradient(112deg,#102944,#11455a);padding:22px 26px;border-radius:18px;color:white">
-<small style="color:#71e4ca;letter-spacing:2px">MARKET INSIGHT　 /　 2.6.3</small>
+<small style="color:#71e4ca;letter-spacing:2px">MARKET INSIGHT　 /　 2.6.4</small>
 <div style="font-size:26px;font-weight:750;margin:6px 0">오늘의 시장 점검</div>
 종가 기준 수급과 업종 흐름을 확인하고 상담을 준비하세요.</div>""",
     unsafe_allow_html=True,
