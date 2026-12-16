@@ -7,11 +7,12 @@ import pandas as pd
 from insight_engine import build, archive
 
 
-def collect_daily(day):
+def collect_daily(day, panel=None):
     from full_flow_scan import fetch_market_panels
 
-    panel, _, dates = fetch_market_panels(day, lookback=20)
-    if pd.Timestamp(dates[-1]).date() != day:
+    if panel is None:
+        panel, _, _ = fetch_market_panels(day, lookback=20)
+    if pd.Timestamp(panel.date.max()).date() != day:
         raise ValueError("거래일 확인 필요")
     notes = []
     try:
