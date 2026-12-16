@@ -7,6 +7,7 @@ import hashlib
 from datetime import datetime
 import pandas as pd
 import streamlit as st
+import market_graphics as mg264
 from futures_radar_engine import (KST, now, parse_contracts, token, get_contract,
                                   analyze, fresh, append_history, news_candidates, load_front_contracts, telegram)
 from trading_sidebar import render_trading_sidebar
@@ -193,16 +194,16 @@ def monitor():
     st.session_state["radar_history"]=history
     st.session_state["radar_log"]=log[-150:]
     st.session_state["radar_seen"]=seen
-    cols=st.columns(4)
-    cols[0].metric("감시 계약",len(contracts))
-    cols[1].metric("유효 시세",sum(fresh(s,t) for s in values))
-    cols[2].metric("현재 감지",len(events))
-    cols[3].metric("오늘 감지 이력",len(log))
+    valid_count=sum(fresh(s,t) for s in values)
+    mg264.cards(("감시 계약",f"{len(contracts)}개"),
+                ("유효 시세",f"{valid_count}개",100*valid_count/len(contracts) if contracts else None),
+                ("현재 감지",f"{len(events)}건"),("오늘 감지 이력",f"{len(log)}건"))
     st.caption("조회 "+t.strftime("%Y-%m-%d %H:%M:%S KST")+" · 기준 시세 120초 초과 시 신규 가격 신호 차단")
     for name,err in errors:
         st.warning((name+" · " if name else "")+err)
     st.subheader("📡 지수·주식선물 모니터링")
     if rows:
+        mg264.futures(rows)
         st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True,column_config={
             n:st.column_config.NumberColumn(format="%.2f") for n in ["1분(%)","3분(%)","5분(%)","거래량 배수","베이시스"]})
         st.caption("지수선물 분봉 우선. 주식선물은 시세호가 스냅샷 누적 비교로 초기 5~10분 준비 필요. 미결제약정 등 미제공 값은 공란.")
@@ -239,3 +240,4 @@ def monitor():
     st.caption("휴대폰 알림은 텔레그램 설정 및 자동 전송 활성화 시 작동합니다. 독립 서버를 실행하지 않으면 앱을 닫을 때 감시가 중단됩니다.")
 
 monitor()
+
