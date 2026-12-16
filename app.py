@@ -11,7 +11,8 @@ st.set_page_config(page_title="Market Insight",page_icon="📊",layout="wide",
 # Otherwise st.stop() on the login screen prevents Streamlit from knowing
 # /analyze, /etf, etc., and causes "Page not found" after a deployment.
 pages=[
-    st.Page("pages/2_시장_대시보드.py",title="시장 대시보드",icon="📊",default=True),
+    st.Page("insight_home.py",title="Market Insight 2.6",icon="🏠",default=True),
+    st.Page("pages/2_시장_대시보드.py",title="시장 대시보드",icon="📊",url_path="dashboard"),
     st.Page("pages/5_실시간_마켓보드.py",title="실시간 마켓보드",icon="⚡",url_path="market-board"),
     st.Page("pages/4_뉴스센터.py",title="실시간 뉴스센터",icon="📰",url_path="news-center"),
     st.Page("etf_finder.py",title="ETF Finder",icon="📈",url_path="etf"),
@@ -202,6 +203,8 @@ with st.container(key="hv_mobile_nav"):
         with col:
             st.page_link(path, label=label, icon=icon, use_container_width=True)
 
+if page.url_path:
+    st.page_link("insight_home.py",label="통합 홈 · 시그널 · 보유 점검 · 성과",icon="🏠")
 with st.container(key="hv_mobile_extra"):
     with st.expander("마켓보드 · 뉴스 · 선물"):
         st.page_link("pages/5_실시간_마켓보드.py", label="실시간 마켓보드", icon="⚡")
@@ -217,6 +220,7 @@ with st.sidebar:
 
 with st.sidebar:
     for path,title,icon in (
+        ("insight_home.py","통합 홈 · 2.6","🏠"),
         ("pages/2_시장_대시보드.py","시장 대시보드","📊"),
         ("pages/5_실시간_마켓보드.py","실시간 마켓보드","⚡"),
         ("pages/4_뉴스센터.py","실시간 뉴스센터","📰"),
@@ -266,3 +270,4 @@ if requested_page in destination_paths and page.url_path != requested_page:
     st.switch_page(destination_paths[requested_page])
 
 page.run()
+
