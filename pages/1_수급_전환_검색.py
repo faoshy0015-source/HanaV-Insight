@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import market_graphics as mg264
 from flow_reversal import assess_reversal, load_candidates, load_stock_history
 from trading_sidebar import render_trading_sidebar
 render_trading_sidebar()
@@ -125,16 +126,17 @@ if st.button("🔎 수급 전환 검색 실행", type="primary", use_container_w
             }
 
 run = st.session_state.get("reversal_run")
+if not run:
+    mg264.cards(("01 · 후보 선정","순매수 순위"),("02 · 수급 비교","개인 매도 전환"),("03 · 결과 정렬","전환강도"))
 if run:
     st.divider()
     st.subheader(f"검색 결과 · 기준일 {run['target']}")
     if run.get("error"):
         st.error(run["error"])
-    a, b, c, d = st.columns(4)
-    a.metric("순위 기반 후보군", f"{run['candidates']}종목")
-    b.metric("심층 조회", f"{run['attempted']}종목")
-    c.metric("전환 조건 충족", f"{len(run['rows'])}종목")
-    d.metric("조회 예외", f"{run['failed']}종목")
+    mg264.cards(("순위 기반 후보군",f"{run['candidates']:,}개"),
+                ("심층 조회",f"{run['attempted']:,}개"),
+                ("전환 조건 충족",f"{len(run['rows']):,}개"),
+                ("조회 예외",f"{run['failed']:,}개"))
     if run.get("notices"):
         with st.expander("공급처/시장별 조회 상태", expanded=bool(run.get("error"))):
             for note in run["notices"]:
@@ -161,6 +163,7 @@ if run:
             "외국인+기관 순매수(억원)": (
                 (rows["foreign_net_krw"] + rows["institution_net_krw"]) / 1e8).round(1),
         })
+        mg264.ranking("수급 전환강도 상위 · 100점 기준",zip(rows["name"],rows["strength"]),"점",ceiling=100)
         from mobile_summary import cards as mobile_cards
         mobile_cards(listing, "수급 전환 검색 요약", "종목명",
                      [("시장","시장"),("판정","판정"),("전환강도","전환강도"),
@@ -211,3 +214,4 @@ if run:
             "해당일 신호가 없을 수도 있고 KRX 응답이나 순위 기반 후보 범위가 제한되었을 수도 있습니다. "
             "조회 상한 또는 이례성 기준을 조정해 다시 확인하세요."
         )
+
