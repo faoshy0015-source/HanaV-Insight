@@ -71,7 +71,7 @@ def _tidy_tickers(frame, columns):
     return data
 
 
-def assemble_daily_snapshot(day, market, prices, investor_tables, min_coverage=DEFAULT_COVERAGE):
+def assemble_daily_snapshot(day, market, prices, investor_tables, min_coverage=DEFAULT_COVERAGE, *, investors=INVESTORS):
     """Record source coverage; missing tickers stay null and cannot signal."""
     if market not in MARKETS:
         raise ValueError("unsupported market")
@@ -94,7 +94,7 @@ def assemble_daily_snapshot(day, market, prices, investor_tables, min_coverage=D
     quotes = quotes[["close", "volume", "turnover", "turnover_source", "price_change_pct"]]
     names = None
     coverages = {}
-    for investor, prefix in INVESTORS.items():
+    for investor, prefix in investors.items():
         if investor not in investor_tables:
             raise ScanDataError(f"{market} {day}: {investor} 자료 누락")
         raw = _tidy_tickers(investor_tables[investor], REQUIRED_FLOW)
@@ -128,7 +128,7 @@ def assemble_daily_snapshot(day, market, prices, investor_tables, min_coverage=D
         "date": str(pd.Timestamp(day).date()),
         "market": market, "price_universe": universe,
         "aligned_tickers": int(quotes[list(
-            prefix + "_qty" for prefix in INVESTORS.values()
+            prefix + "_qty" for prefix in investors.values()
         )].notna().all(axis=1).sum()),
         "investor_coverage": coverages,
     }
@@ -445,3 +445,4 @@ def run_full_scan(
         },
         "results": hits,
     }
+

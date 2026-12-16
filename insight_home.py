@@ -24,14 +24,17 @@ def secret(key):
         return os.getenv(key)
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
-def collect(day):
+
+def collect(day, _progress):
     from krx_auth import configure_streamlit_krx
 
     configure_streamlit_krx(st)
     from insight_daily import collect_daily
 
-    return collect_daily(day)
+    from insight_fast import cached_panel
+    from pykrx import stock
+
+    return cached_panel(stock, day, _progress, collect_daily)
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -140,7 +143,7 @@ def counsel(code, r):
 
 st.markdown(
     """<div style="background:linear-gradient(112deg,#102944,#11455a);padding:22px 26px;border-radius:18px;color:white">
-<small style="color:#71e4ca;letter-spacing:2px">MARKET INSIGHT　 /　 2.6</small>
+<small style="color:#71e4ca;letter-spacing:2px">MARKET INSIGHT　 /　 2.6.1</small>
 <div style="font-size:26px;font-weight:750;margin:6px 0">오늘의 시장 점검</div>
 종가 기준 수급과 업종 흐름을 확인하고 상담을 준비하세요.</div>""",
     unsafe_allow_html=True,
@@ -161,7 +164,15 @@ day = a.date_input("KRX 마감 기준일 · 19시 이후 당일 선택 가능", 
 if b.button("21거래일 분석", type="primary", use_container_width=True):
     with st.spinner("양 시장의 일별 시세와 투자자별 순매수를 확인 중입니다."):
         try:
-            panel, notes = collect(day)
+            bar = st.empty()
+            def show_progress(done, total, label):
+                bar.progress(done / (total + 2), text=f"{label} · {done}/{total} 시장별 일자 확인")
+            bar.progress(0, text="거래일 확인 · 첫 조회 후 이미 받은 자료를 재사용합니다.")
+            try:
+                panel, notes = collect(day, show_progress)
+                bar.progress(0.99, text="종합점수 계산 중")
+            finally:
+                bar.empty()
             y = build(panel)
             st.session_state.miTrend = panel.pivot(
                 index="date", columns="code", values="close"
