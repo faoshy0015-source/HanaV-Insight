@@ -8,6 +8,7 @@ from datetime import datetime
 
 import pandas as pd
 import streamlit as st
+import market_graphics as mg264
 
 from news_center_engine import KST, THEMES, WATCH, candidates, collect, now, telegram
 
@@ -160,11 +161,11 @@ def render():
     current=now()
     halfhour=[r for r in rows if r["stamp"] is not None and 0<=current.timestamp()-r["stamp"]<=1800]
     counts=Counter(t for r in halfhour for t in r["themes"])
-    m1,m2,m3,m4=st.columns(4)
-    m1.metric("수집 제목",len(rows))
-    m2.metric("중요 키워드",sum(r["score"]>=4 for r in rows))
-    m3.metric("공시",sum(r["kind"]=="공시" for r in rows))
-    m4.metric("최근 30분",len(halfhour))
+    mg264.cards(("수집 제목",f"{len(rows):,}건"),
+                ("중요 키워드",f"{sum(r['score']>=4 for r in rows):,}건"),
+                ("공시",f"{sum(r['kind']=='공시' for r in rows):,}건"),
+                ("최근 30분",f"{len(halfhour):,}건"))
+    mg264.ranking("최근 30분 · 전체 수집 제목의 테마 언급 횟수",counts.items(),"회",0)
     st.caption(f"화면 갱신 {current:%m/%d %H:%M:%S} KST · 원본 RSS 지연 가능 · 공시 접수일만 제공 시 시각 미표시")
     if not media: st.info("언론사 RSS는 설정에서 활성화할 수 있습니다. 현재 공식기관·공시·허가 피드만 조회합니다.")
     if not key: st.warning("DART_API_KEY 미설정: 공시가 표시되지 않습니다.")
@@ -251,3 +252,4 @@ if matches:
             st.caption("KRX 최근 제공 일별 순매수 · 억원 · 기준 "+str(flow.index[-1].date()))
             st.dataframe((flow.tail(5)/1e8).round(1),use_container_width=True)
         else: st.info("KRX 수급 미수신")
+

@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import market_graphics as mg264
 
 from data_sources import (SEED, seed_listing, get_listing, get_corp_codes,
                           find_instrument, clean_code, get_prices, get_profile,
@@ -603,6 +604,7 @@ _hv_css = """
 .hv-a-label{font-size:12px;font-weight:700;color:#37665b}
 .hv-a-value{font-size:21px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
 .hv-a-detail{font-size:11px;color:#526b65;line-height:1.35;overflow-wrap:anywhere}
+.hv-a-card:nth-child(4n+1){background:#e1f5ed}.hv-a-card:nth-child(4n+2){background:#e5f1ff}.hv-a-card:nth-child(4n+3){background:#f0eafe}.hv-a-card:nth-child(4n){background:#fff1d9}
 .hv-a-card.target{background:#fff1f1;border-color:#f2d7d7;color:#b83232}
 .hv-a-card.risk{background:#edf4ff;border-color:#d7e4f7;color:#234d91}
 .hv-a-note{background:#fff;border:1px solid #dbe8e4;border-radius:11px;padding:10px;margin-top:8px;font-size:12px;line-height:1.45}
@@ -685,12 +687,12 @@ if data_issues:
             st.caption('• ' + issue)
 
 with st.container(key='hv_analyze_legacy_metrics'):
-    m1,m2,m3,m4=st.columns([1.1,1,1,1])
+    m1,middle264,m4=st.columns([1.1,2.4,1])
     m1.metric('KIS 조회 현재가' if kis_snapshot else '최근 확인 종가',
               fmt(kis_snapshot.get('price') if kis_snapshot else price,'원',0),
               fmt(kis_snapshot.get('delta') if kis_snapshot else change,'%',2) if (kis_snapshot.get('delta') if kis_snapshot else change) is not None else None)
-    m2.metric('잠정 점수' if scores['partial'] else '종합 점수',fmt(scores['total'],' / 100점',1),help='실제 데이터가 있는 항목의 가중평균. 투자 수익률 예측치가 아닙니다.')
-    m3.metric('평가 데이터 충족률',f"{scores['coverage']:g}%",help='전체 100점 배점 중 실제 평가한 배점의 합계이며, 밸류에이션은 세부 항목별로 계산합니다.')
+    with middle264:
+        mg264.scorecard(scores)
     m4.metric('종합 의견','판단 보류' if scores['coverage'] < 50 else scores['label'])
 if scores['partial']:
     st.warning(f"산출 가능한 평가영역 배점이 {scores['coverage']}%로 제한됩니다. 종합 점수는 잠정치이며 모든 항목이 있는 종목과 직접 비교하지 마세요.")
@@ -1096,10 +1098,7 @@ with t3:
             f.update_layout(barmode='relative',template='plotly_white',height=340,
                             yaxis_title='일별 순매수 (억원)',margin=dict(l=5,r=5,t=10,b=10),legend=dict(orientation='h',y=-.18))
             st.plotly_chart(f,use_container_width=True)
-            for d in (5,20,60):
-                if len(flows)>=d:
-                    fnet=float(flows['외국인'].tail(d).sum()); inet=float(flows['기관'].tail(d).sum())
-                    st.caption(f'{d}거래일: 외국인 {won(fnet)} / 기관 {won(inet)}')
+            mg264.net_flows(ff)
             st.caption('순매수 단위는 원입니다. KRX 조회 가능 범위에 따라 데이터가 달라질 수 있습니다.')
         flow_row=next(row for row in scores['rows'] if row['category']=='수급')
         st.markdown('#### 시가총액·거래대금 보정 수급점수 (22점)')
@@ -1305,3 +1304,4 @@ with t6:
 
 st.divider()
 st.caption('Stock Analyzer v1.3 · CREATED BY K.H.AHN | 시세: Yahoo Finance/FinanceDataReader · 재무/공시: OpenDART · 수급: KRX(pykrx) · 뉴스: Google News RSS · 증권사 리포트: Npay 증권(종목코드 조회)·한경 컨센서스(보조). 외부 서버·뉴스 피드 정책 변경 시 일부 항목이 중단될 수 있습니다. 정량 점수는 이익/수익률 예측, 투자자문 또는 목표주가가 아닙니다.')
+
