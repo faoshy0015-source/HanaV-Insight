@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import market_graphics as mg264
 from full_flow_scan import ScanDataError, run_full_scan
 from flow_scan_delivery import already_notified, persist_scan, read_latest_scan
 from flow_reversal import load_stock_history
@@ -97,6 +98,7 @@ if report is None:
             st.caption("위 오류는 자동 검색에 사용하는 KRX 연결 오류와 별개입니다. "
                        "Supabase 저장만 준비되지 않은 경우에도 수동 검색은 가능합니다.")
 if report is None:
+    mg264.cards(("01 · 시장 범위","코스피·코스닥"),("02 · 수급 검증","개인·외인·기관"),("03 · 전환 구분","신규·연속"))
     st.caption(
         "아직 저장된 전종목 검색 결과가 없습니다. 아래에서 직접 검색하거나, "
         "GitHub Actions 일정 실행과 비공개 Supabase 저장 설정을 완료하세요."
@@ -292,11 +294,12 @@ if report:
             "최근 거래일 데이터가 아니므로 현재 신호로 해석하지 마세요."
         )
     totals = report["totals"]
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("기준일 시세 확인 종목", f"{totals['scanned_tickers']:,}개")
-    m2.metric("필수 수급자료 완비 종목", f"{totals.get('eligible_tickers', 0):,}개")
-    m3.metric("신규 수급 전환", f"{totals['new_signals']:,}개")
-    m4.metric("연속 수급 전환", f"{totals['continuations']:,}개")
+    scanned = totals["scanned_tickers"]
+    eligible = totals.get("eligible_tickers",0)
+    mg264.cards(("기준일 시세 확인",f"{scanned:,}개"),
+                ("필수 수급자료 완비",f"{eligible:,}개",100*eligible/scanned if scanned else None),
+                ("신규 수급 전환",f"{totals['new_signals']:,}개"),
+                ("연속 수급 전환",f"{totals['continuations']:,}개"))
     if "eligible_ratio" in totals:
         st.caption(
             f"직전 {report['settings'].get('lookback', 10)}거래일+기준일의 동일 날짜 "
@@ -349,6 +352,8 @@ if report:
             items.sort(key=lambda r: r["volume_multiple"], reverse=True)
 
         if items:
+            mg264.ranking("선택한 유형 · 외국인과 기관 합산 순매수 상위",
+                          ((r["name"],(r["foreign_krw"]+r["institution_krw"])/1e8) for r in items),"억")
             display = pd.DataFrame([{
                 "시장": r["market"], "종목명": r["name"], "종목코드": r["code"],
                 "수급 유형": r["transition"], "전환 강도": r["strength"],
@@ -427,3 +432,4 @@ st.caption(
     "동일 거래일 투자자 집단의 순매매 방향이 반대로 나타난 현상을 포착한 것입니다. "
     "100점 전환강도는 검색 결과 우선순위용 점수이지 상승 확률이 아닙니다."
 )
+
