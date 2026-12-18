@@ -11,8 +11,9 @@ st.set_page_config(page_title="Market Insight",page_icon="📊",layout="wide",
 # Otherwise st.stop() on the login screen prevents Streamlit from knowing
 # /analyze, /etf, etc., and causes "Page not found" after a deployment.
 pages=[
-    st.Page("insight_home.py",title="Market Insight 2.6",icon="🏠",default=True),
+    st.Page("insight_home.py",title="Market Insight 2.7",icon="🏠",default=True),
     st.Page("pages/2_시장_대시보드.py",title="시장 대시보드",icon="📊",url_path="dashboard"),
+    st.Page("market_map.py",title="Market Map",icon="🗺️",url_path="market-map"),
     st.Page("pages/5_실시간_마켓보드.py",title="실시간 마켓보드",icon="⚡",url_path="market-board"),
     st.Page("pages/4_뉴스센터.py",title="실시간 뉴스센터",icon="📰",url_path="news-center"),
     st.Page("etf_finder.py",title="ETF Finder",icon="📈",url_path="etf"),
@@ -206,7 +207,8 @@ with st.container(key="hv_mobile_nav"):
 if page.url_path:
     st.page_link("insight_home.py",label="통합 홈 · 시그널 · 보유 점검 · 성과",icon="🏠")
 with st.container(key="hv_mobile_extra"):
-    with st.expander("마켓보드 · 뉴스 · 선물"):
+    with st.expander("마켓맵 · 마켓보드 · 뉴스 · 선물"):
+        st.page_link("market_map.py", label="Market Map", icon="🗺️")
         st.page_link("pages/5_실시간_마켓보드.py", label="실시간 마켓보드", icon="⚡")
         st.page_link("pages/4_뉴스센터.py", label="실시간 뉴스센터", icon="📰")
         st.page_link("pages/3_선물_시그널_레이더.py", label="선물 시그널 레이더", icon="🚨")
@@ -220,7 +222,8 @@ with st.sidebar:
 
 with st.sidebar:
     for path,title,icon in (
-        ("insight_home.py","통합 홈 · 2.6","🏠"),
+        ("insight_home.py","통합 홈 · 2.7","🏠"),
+        ("market_map.py","Market Map","🗺️"),
         ("pages/2_시장_대시보드.py","시장 대시보드","📊"),
         ("pages/5_실시간_마켓보드.py","실시간 마켓보드","⚡"),
         ("pages/4_뉴스센터.py","실시간 뉴스센터","📰"),
