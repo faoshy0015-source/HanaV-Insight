@@ -432,6 +432,11 @@ with c2:
         _shared_sector_prices.clear()
         st.rerun()
 
+with st.expander("🗺️ 종목 마켓 히트맵", expanded=False):
+    if st.checkbox("마켓 히트맵 표시", key="dashboard_market_map_enabled"):
+        from market_map import render_market_map
+        render_market_map("dashboard_map", compact=True)
+
 with st.spinner("주요 종목의 최신 시세 조회 중..."):
     quotes, fetched_at = _market_quotes()
 
