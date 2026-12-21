@@ -179,7 +179,7 @@ def render_market_map(prefix="map", compact=False):
     market = a.selectbox("시장", ["전체","KOSPI","KOSDAQ"], key=prefix+"_market")
     size = b.selectbox("면적", ["시가총액","거래대금"], key=prefix+"_size")
     limit = c.selectbox("종목 수", [50,100,200], index=0 if compact else 2, key=prefix+"_limit")
-    if st.button("시세 새로고침", key=prefix+"_refresh"):
+    if st.button("시세 새로고침", type="primary", icon=":material/refresh:", key=prefix+"_refresh"):
         snapshot.clear()
     try:
         with st.spinner("시장별 시세를 불러오는 중입니다…"):
