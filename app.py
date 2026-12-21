@@ -241,19 +241,20 @@ def _submit_global_search():
     st.session_state.pop("hanav_sidebar_selected_stock", None)
     st.session_state["_insight_open_analyzer"] = True
 
-a,b=st.columns([1.5,3.25],vertical_alignment="bottom")
-with a:
-    st.markdown('<div class="insight-global-label">Market Insight</div>',unsafe_allow_html=True)
-with b:
-    with st.form("_insight_global_search_form",border=False):
-        search_col,submit_col=st.columns([2.6,.65],vertical_alignment="bottom")
-        with search_col:
-            st.text_input("통합 종목검색",key="_insight_global_query",
-                          placeholder="🔎 종목명 또는 종목코드 (예: 삼성전자, 005930)",
-                          label_visibility="collapsed")
-        with submit_col:
-            st.form_submit_button("검색",type="primary",use_container_width=True,
-                                  on_click=_submit_global_search)
+if page.url_path != "market-map":
+    a,b=st.columns([1.5,3.25],vertical_alignment="bottom")
+    with a:
+        st.markdown('<div class="insight-global-label">Market Insight</div>',unsafe_allow_html=True)
+    with b:
+        with st.form("_insight_global_search_form",border=False):
+            search_col,submit_col=st.columns([2.6,.65],vertical_alignment="bottom")
+            with search_col:
+                st.text_input("통합 종목검색",key="_insight_global_query",
+                              placeholder="🔎 종목명 또는 종목코드 (예: 삼성전자, 005930)",
+                              label_visibility="collapsed")
+            with submit_col:
+                st.form_submit_button("검색",type="primary",use_container_width=True,
+                                      on_click=_submit_global_search)
 # On Analyze itself, run the page with the new query instead of navigating
 # to the very same page and risking stale widget state.
 if st.session_state.pop("_insight_open_analyzer", False) and page.url_path != "analyze":
