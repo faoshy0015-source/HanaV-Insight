@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
+from treasury_budget import budget_input
 
 from br_treasury_math import YEARS, DAY, COUPON, following, business, purchase, outcome
 
@@ -101,8 +102,7 @@ price=b.number_input("손님가격 (보수후, 액면 1,000헤알당)",min_value
 a,b,c=st.columns([1,2,1.5])
 currency=a.selectbox("예산 통화",["KRW","BRL"],key="br_currency")
 won=currency=="KRW"
-amount=b.number_input("매수 예산 ("+currency+")",1,value=100000000 if won else 100000,
-                      step=1000000 if won else 1000,key="br_amt_"+currency)
+amount = budget_input(b, currency, "br")
 fx=c.number_input("매수 환율 (원/헤알)",1.,value=249.,step=1.,key="br_fx")
 budget=amount/fx if won else amount
 st.markdown(f"""<div class="ust-budget"><div class="ust-label">매수 예산</div>

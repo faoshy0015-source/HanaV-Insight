@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
+from treasury_budget import budget_input
 
 from treasury_math import NOTES, calculate, simulate_sale
 
@@ -111,9 +112,7 @@ st.caption("본사표의 최종 금리와 가격을 입력하세요. 가격에�
 a,b,c = st.columns([1,2,1.5])
 currency = a.selectbox("예산 통화", ["USD","KRW"])
 won = currency == "KRW"
-amount = b.number_input("매수 예산 ("+currency+")", min_value=1,
-                        value=100000000 if won else 100000, step=1000000 if won else 1000,
-                        key="ust_budget_"+currency)
+amount = budget_input(b, currency, "us")
 fx = c.number_input("매수 환율 (원/달러)", min_value=1.,value=1400.,step=1.)
 budget = amount/fx if won else amount
 st.markdown(f"""<div class="ust-budget">
