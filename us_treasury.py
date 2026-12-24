@@ -33,16 +33,20 @@ if not available:
 
 def label(note):
     code,rate,maturity = note
-    return f"T {rate:g} {maturity:%m/%d/%y}  ·  {maturity:%Y.%m.%d} 만기" + (
-        "  (5월물 후보)" if maturity.month == 5 else "")
+    return f"T {rate:g} {maturity:%m/%d/%y}  ·  {maturity:%Y.%m.%d} 만기"
 
 
 choices = {label(n): n for n in available}
 note = choices[a.selectbox("미국 국채 종목", list(choices))]
 code,rate,maturity = note
 st.caption(f"CUSIP  {code}　 ·　 연 {rate:g}%　 ·　 만기까지 {(maturity-settle).days:,}일　 ·　 반기 지급")
-if maturity.month == 5:
-    st.warning("목록의 T 0.625 05/15/29는 미확인 종목입니다. 2029년 5월물은 2.375%, 2030년 5월물은 0.625%입니다. 주문 화면에서 CUSIP을 대조하세요.")
+a,b = st.columns(2)
+key = f"ust_{code}_{settle}"
+customer_yield = a.number_input("손님금리 (보수후, 연 %)", min_value=-10., max_value=50.,
+                                value=None, format="%.4f", placeholder="예: 3.777", key=key+"_rate")
+price = b.number_input("손님가격 (보수후)", min_value=0., value=None, format="%.5f",
+                       placeholder="예: 99313 또는 99.313", key=key+"_price")
+st.caption("본사표의 최종 금리와 가격을 입력하세요. 가격에는 보수와 경과이자가 포함되어 있습니다. 최소 매수 액면 $30,000")
 a,b,c = st.columns([1,2,1.5])
 currency = a.selectbox("예산 통화", ["USD","KRW"])
 won = currency == "KRW"
@@ -52,34 +56,25 @@ amount = b.number_input("매수 예산 ("+currency+")", min_value=1,
 fx = c.number_input("매수 환율 (원/달러)", min_value=1.,value=1400.,step=1.)
 budget = amount/fx if won else amount
 st.caption(f"예산  {usd(budget)}  ·  {budget*fx:,.0f}원　 |　 환율은 직접 입력하며 초기값은 예시입니다.")
-mode = st.radio("가격 기준", ["예시 수익률로 계산","실제 매수단가 입력"],horizontal=True)
-manual = mode.startswith("실제")
-clean, assumed = None, 4.
-if manual:
-    clean = st.number_input("경과이자 제외 단가 (액면 100달러 기준)",min_value=0.01,
-                            max_value=300.,value=None,format="%.5f",step=.01,
-                            placeholder="예: 97.125",key=f"ust_price_{code}_{settle}")
-    if clean is None:
-        st.info("해당 종목의 매수단가를 입력하세요. 경과이자를 포함한 단가를 넣으면 이자가 중복됩니다.")
-        st.stop()
-else:
-    assumed = st.number_input("가정한 연 만기수익률 (%)",min_value=-2.,max_value=30.,value=4.,step=.1,format="%.3f")
-    st.warning(f"예시 계산  ·  연 {assumed:g}%를 가정한 이론 가격입니다. 실시간 호가나 확정 수익률이 아닙니다.")
-with st.expander("매수 단위 · 수수료 · 세율 · 수령 환율"):
-    a,b = st.columns(2)
+if customer_yield is None or price is None:
+    st.info("손님금리와 손님가격을 모두 입력하면 예상 결과가 표시됩니다.")
+    st.stop()
+with st.expander("매수 단위 · 세율 · 수령 환율"):
+    a,b,c = st.columns(3)
     lot = a.number_input("액면 매수 단위 ($)",1,100000000,1000,100)
-    fee = b.number_input("별도 매수비용 합계 ($)",0.,value=0.,step=1.)
-    tax = a.number_input("이자 원천징수율 (%)",0.,100.,15.4,.1)
-    fx_out = b.number_input("이자·원금 수령 가정 환율 (원/달러)",1.,value=fx,step=1.)
-    st.caption("매수 단위는 예시입니다. 증권사별 최소 금액과 거래 단위를 확인하세요. 단가에 포함된 비용은 제외하세요.")
+    tax = b.number_input("이자 원천징수율 (%)",0.,100.,15.4,.1)
+    fx_out = c.number_input("수령 환율 (원/달러)",1.,value=fx,step=1.)
+    st.caption("매수 단위는 예시입니다. 실제 거래 단위와 최소 매수액은 주문 화면에서 확인하세요.")
 try:
-    res = calculate(note, settle, budget, lot, clean, assumed, fee, tax/100)
+    res = calculate(note, settle, budget, lot=lot, price=price, customer_yield=customer_yield, tax=tax/100)
 except ValueError as exc:
     st.info(str(exc))
     st.stop()
+if abs(res["implied"]-res["price"]) > .01:
+    st.warning(f"금리로 계산한 참고가격({res['implied']:.3f})과 입력가격({res['price']:.3f})이 다릅니다. 종목·결제일·금리·가격을 확인하세요. 아래 계산은 입력가격 기준입니다.")
 flows,paid,net = res["flows"],res["paid"],res["net"]
-st.markdown(f"### {'입력 단가' if manual else '가정 단가'} 기준 예상 결과")
-st.caption(f"액면 $100당 단가 {res['clean']:.5f}  ·  다음 이자일 {flows[0][0]:%Y.%m.%d}  ·  만기 {maturity:%Y.%m.%d}")
+st.subheader("만기 보유 예상 결과")
+st.caption(f"손님금리 연 {customer_yield:g}%  ·  액면 $100당 손님가격 {res['price']:.5f}  ·  다음 이자일 {flows[0][0]:%Y.%m.%d}  ·  만기 {maturity:%Y.%m.%d}")
 for group in [
     [("매수 액면",usd(res["face"])),("실제 소요 예상액",usd(paid)),("남은 예산",usd(res["cash"]))],
     [("세후 순이익",usd(net)),("세후 누적 수익률",pct(net/paid)),("세후 연환산 (XIRR)",pct(res["irr"]))],
@@ -97,8 +92,8 @@ st.dataframe(df.style.format({k:"{:,.2f}" if "$" in k else "{:,.0f}" for k in df
              hide_index=True,use_container_width=True)
 export = df.copy()
 export.insert(0,"CUSIP",code)
-for k,v in {"결제일":settle,"액면($)":res["face"],"단가":res["clean"],"가격 기준":mode,
-            "매수비용 포함 지출($)":paid,"수령환율":fx_out,"세율(%)":tax,"세후 누적수익률(%)":net/paid*100}.items():
+for k,v in {"결제일":settle,"액면($)":res["face"],"손님가격(100달러당)":res["price"],"손님금리(%)":customer_yield,
+            "총 결제금액($)":paid,"수령환율":fx_out,"세율(%)":tax,"세후 누적수익률(%)":net/paid*100}.items():
     export[k]=v
 st.download_button("지급 일정 CSV 저장",export.round(6).to_csv(index=False).encode("utf-8-sig"),
                    f"UST_{code}_{settle}.csv","text/csv")
@@ -111,7 +106,7 @@ for f in [fx_out*.95,fx_out,fx_out*1.05]:
 st.dataframe(pd.DataFrame(scenarios),hide_index=True,use_container_width=True)
 st.caption(f"원화 손익분기 환율  {paid*fx/(paid+net):,.2f}원/달러")
 with st.expander("계산 근거와 주의사항"):
-    st.write("결제일 당일 쿠폰은 제외하며 반기 실제 일수로 경과이자를 계산합니다. 예시 가격은 반기 복리, 잔여 1회는 단리로 할인합니다. 연환산 수익률은 약정 현금흐름의 365일 기준 복리 내부수익률입니다. ±100% 범위를 벗어나면 표시하지 않습니다.")
+    st.write("결제일 당일 쿠폰은 제외하며 반기 실제 일수로 경과이자를 계산합니다. 손님금리는 세전 만기수익률로, 반기 복리(잔여 1회는 단리)로 계산한 가격과 대조합니다. 결제금액과 수익률은 입력한 손님가격 기준이며 이자와 세금은 표면금리 기준입니다. 연환산 수익률은 약정 현금흐름의 365일 기준 복리 내부수익률입니다. ±100% 범위를 벗어나면 표시하지 않습니다.")
     st.write("한국 거주 개인의 일반계좌 직접투자, 유통시장 매매차익과 환차익 비과세를 가정합니다. 발행할인액 과세, 종합과세, 환전 비용, 세금 절사 등은 미반영입니다. 원화 세금을 달러 상당액으로 환산해 수익에서 차감했습니다. 실제 세액과 출금 통화는 거래내역을 확인하세요.")
     st.write("중도매도 시 금리와 환율 변동으로 원금 손실이 가능합니다. 매수 가능 여부와 결제일은 주문 화면에서 확인하세요.")
-    st.markdown("[미 재무부 국채 안내](https://www.treasurydirect.gov/marketable-securities/treasury-notes/) · [5월물 종목표](https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/BBPA_20260304184000.pdf)")
+    st.markdown("[미 재무부 국채 안내](https://www.treasurydirect.gov/marketable-securities/treasury-notes/) · [미국 국채 종목표](https://www.treasurydirect.gov/instit/annceresult/press/preanre/2026/BBPA_20260304184000.pdf)")
