@@ -1,6 +1,6 @@
 import unittest
 from datetime import date
-from treasury_math import calculate, NOTES
+from treasury_math import calculate, NOTES, simulate_sale
 
 class TreasuryTests(unittest.TestCase):
     def test_dates_and_balances(self):
@@ -35,3 +35,27 @@ class TreasuryTests(unittest.TestCase):
             self.assertAlmostEqual(x['tax'],93.75*97/182*.154)
         with self.assertRaises(ValueError):
             calculate(NOTES[0],date(2026,12,24),29793.89,price=99313,customer_yield=3.777)
+
+    def test_sale_tax_and_coupon_boundary(self):
+        x=calculate(NOTES[1],date(2026,12,24),99000,price=99,customer_yield=4)
+        before=simulate_sale(x,date(2027,1,3),dirty=99)
+        self.assertAlmostEqual(before['sale_tax'],187.5*10/182*.154)
+        self.assertAlmostEqual(before['net'],-before['sale_tax'])
+        on=simulate_sale(x,date(2027,3,31),dirty=99000)
+        self.assertEqual(on['count'],1)
+        self.assertEqual(on['sale_tax'],0)
+        self.assertAlmostEqual(on['net'],187.5-187.5*97/182*.154)
+        after=simulate_sale(x,date(2027,4,10),dirty=99)
+        self.assertAlmostEqual(after['sale_tax'],187.5*10/183*.154)
+        self.assertAlmostEqual(after['net'],on['net']-after['sale_tax'])
+
+    def test_sale_dates_and_yields(self):
+        x=calculate(NOTES[-1],date(2026,12,24),100000,price=87.623,customer_yield=4.405)
+        for d in (x['settlement'],NOTES[-1][2]):
+            with self.assertRaises(ValueError):
+                simulate_sale(x,d,yield_pct=4)
+        low,high=[simulate_sale(x,date(2028,4,4),yield_pct=y) for y in (3,5)]
+        self.assertGreater(low['net'], high['net'])
+        self.assertEqual(low['count'],3)
+        self.assertEqual(low['sale_tax'], high['sale_tax'])
+        self.assertAlmostEqual(low['net'],simulate_sale(x,date(2028,4,4),dirty=low['price'])['net'])
