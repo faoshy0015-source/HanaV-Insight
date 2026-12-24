@@ -188,18 +188,18 @@ def render_brief(snapshot,mapping,body):
 
     st.markdown("""<style>
     .stApp .st-key-letter_action button {
-        background:#FFE1CA !important;
-        border:1px solid #F2A268 !important;
-        color:#803106 !important;
+        background:#FF9A45 !important;
+        border:1px solid #DC650C !important;
+        color:#441C04 !important;
         font-weight:750 !important;
     }
     .stApp .st-key-letter_action button :is(p,span,svg) {
-        color:#803106 !important;
+        color:#441C04 !important;
         font-weight:700 !important;
     }
     .stApp .st-key-letter_action button:hover {
-        background:#FFCCA6 !important;
-        border-color:#D87432 !important;
+        background:#FF8124 !important;
+        border-color:#B84800 !important;
     }
     .stApp .st-key-letter_action button:focus-visible {
         outline:3px solid #A6440D !important;
