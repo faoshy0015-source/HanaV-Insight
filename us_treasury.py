@@ -22,12 +22,20 @@ def section(title):
 
 def result_row(entries, key_name):
     with st.container(key="ust_"+key_name):
-        for col,(name,val) in zip(st.columns(len(entries)), entries):
-            col.metric(name,val,border=True)
+        for col, (name, val, krw) in zip(st.columns(len(entries)), entries):
+            sub = None if krw is None else f"약 {round(krw):,}원"
+            col.metric(name, val, delta=sub, delta_color="off", border=True)
 
 
 st.markdown("""
 <style>
+[class*="st-key-ust_"] [data-testid="stMetricDelta"] svg{display:none!important}
+[class*="st-key-ust_"] [data-testid="stMetricDelta"],
+[class*="st-key-ust_"] [data-testid="stMetricDelta"] div{
+ color:#344f64!important;font-size:0.91rem!important;font-weight:600!important;
+ background:transparent!important;padding-left:0!important;white-space:normal!important;
+ line-height:1.45!important;overflow-wrap:anywhere;max-width:100%}
+
 .ust-heading{font-size:1.33rem;font-weight:800;color:#fff;background:#113953;
 border-left:7px solid #2cd2b4;padding:11px 16px;border-radius:8px;margin-top:12px}
 .stMain:has(.ust-heading) [data-testid="stWidgetLabel"] p,
@@ -112,11 +120,25 @@ if abs(res["implied"]-res["price"]) > .01:
 flows,paid,net = res["flows"],res["paid"],res["net"]
 section("만기 보유 예상 결과")
 st.caption(f"손님금리 연 {customer_yield:g}%  ·  액면 $100당 손님가격 {res['price']:.5f}  ·  다음 이자일 {flows[0][0]:%Y.%m.%d}  ·  만기 {maturity:%Y.%m.%d}")
-for kind,group in zip(["buy","profit" if net>=0 else "loss","income"], [
-    [("매수 액면",usd(res["face"])),("실제 소요 예상액",usd(paid)),("남은 예산",usd(res["cash"]))],
-    [("세후 순이익",usd(net)),("세후 누적 수익률",pct(net/paid)),("세후 연환산 (XIRR)",pct(res["irr"]))],
-    [("세전 이자 합계",usd(sum(x[1] for x in flows))),("예상 이자소득세",f"{res['tax']*fx_out:,.0f}원"),("만기 원리금 (세후)",usd(sum([flows[-1][1],-flows[-1][3],flows[-1][4]])))] ]):
-    result_row(group,kind)
+gross_interest = sum(row[1] for row in flows)
+last_payment = flows[-1][1] - flows[-1][3] + flows[-1][4]
+net_krw = (paid + net)*fx_out - paid*fx
+result_row([
+    ("매수 액면", usd(res["face"]), res["face"]*fx),
+    ("실제 소요 예상액", usd(paid), paid*fx),
+    ("남은 예산", usd(res["cash"]), res["cash"]*fx),
+], "buy")
+result_row([
+    ("세후 순이익", usd(net), net_krw),
+    ("세후 누적 수익률", pct(net/paid), None),
+    ("세후 연환산 (XIRR)", pct(res["irr"]), None),
+], "profit" if net >= 0 else "loss")
+result_row([
+    ("세전 이자 합계", usd(gross_interest), gross_interest*fx_out),
+    ("예상 이자소득세", f"{res['tax']*fx_out:,.0f}원", None),
+    ("만기 원리금 (세후)", usd(last_payment), last_payment*fx_out),
+], "income")
+st.caption(f"매수 환율 {fx:,.2f}원 · 수령 환율 {fx_out:,.2f}원 · 원화 순이익에는 환차손익이 포함됩니다. 수익률은 달러 기준입니다.")
 st.caption(f"매수 경과이자 {usd(res['accrued'])} 포함  ·  액면 상환차익 {usd(res['gain'])}  ·  세전 순이익 {usd(res['gross'])} ({res['gross']/paid:.2%})  ·  세금 {usd(res['tax'])} 상당")
 section("이자와 원금 지급 일정")
 st.caption("약정일 기준입니다. 휴일·결제 일정에 따라 입금일이 달라질 수 있습니다. 첫 이자는 매수 후 보유기간분에만 세율을 적용합니다.")
@@ -173,8 +195,12 @@ except ValueError as exc:
 coupon_net = sold["coupons"]-sold["coupon_tax"]
 won_gain = sold["proceeds"]*exit_fx+coupon_net*fx_out-paid*fx
 st.markdown(f"**보유 {(sale-settle).days:,}일　 ·　 액면 100달러당 매도가격 {sold['price']:.5f}　 ·　 이자 수령 {sold['count']}회**")
-result_row([("매도일 세후 입금액",usd(sold["proceeds"])),("받은 세후 이자",usd(coupon_net)),
-            ("세후 총 회수액",usd(sold["proceeds"]+coupon_net))],"exit")
+result_row([
+    ("매도일 세후 입금액", usd(sold["proceeds"]), sold["proceeds"]*exit_fx),
+    ("받은 세후 이자", usd(coupon_net), coupon_net*fx_out),
+    ("세후 총 회수액", usd(sold["proceeds"]+coupon_net),
+     sold["proceeds"]*exit_fx + coupon_net*fx_out),
+], "exit")
 for col,(title,value,sign) in zip(st.columns(3),[
         ("세후 달러 손익",usd(sold["net"]),sold["net"]),
         ("세후 보유 수익률",pct(sold["total_return"]),sold["net"]),
