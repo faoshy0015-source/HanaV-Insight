@@ -151,7 +151,7 @@ st.markdown(
 )
 st.write("")
 for col, (name, path) in zip(
-    st.columns(6),
+    st.columns(7),
     [
         ("대시보드", "pages/2_시장_대시보드.py"),
         ("실시간", "pages/5_실시간_마켓보드.py"),
@@ -159,6 +159,7 @@ for col, (name, path) in zip(
         ("ETF", "etf_finder.py"),
         ("🏛️ 미국 국채", "us_treasury.py"),
         ("🌎 브라질 국채", "br_treasury.py"),
+        ("🪙 금 현물", "gold_insight.py"),
     ],
 ):
     col.page_link(path, label=name)
