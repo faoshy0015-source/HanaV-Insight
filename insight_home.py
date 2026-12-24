@@ -159,7 +159,7 @@ for col, (name, path) in zip(
         ("ETF", "etf_finder.py"),
         ("🏛️ 미국 국채", "us_treasury.py"),
         ("🌎 브라질 국채", "br_treasury.py"),
-        ("🪙 금 현물", "gold_insight.py"),
+        ("금 현물", "gold_insight.py"),
     ],
 ):
     col.page_link(path, label=name)

@@ -23,12 +23,19 @@ pages=[
     st.Page("pages/3_선물_시그널_레이더.py",title="선물 시그널 레이더",icon="🚨",url_path="futures-radar"),
     st.Page("us_treasury.py",title="미국 국채",icon="🏛️",url_path="us-treasury"),
     st.Page("br_treasury.py",title="브라질 국채",icon="🌎",url_path="br-treasury"),
-    st.Page("gold_insight.py",title="금 현물",icon="🪙",url_path="gold"),
+    st.Page("gold_insight.py",title="금 현물",url_path="gold"),
 ]
 page=st.navigation(pages,position="hidden")
 
 st.markdown("""
 <style>
+/* The native Streamlit page links share one gold-bar icon across layouts. */
+a:is([href$="/gold"],[href="gold"],[href$="/gold/"])::before {
+    content:""; display:inline-block; width:1.35rem; height:1.2rem;
+    flex:0 0 1.35rem; vertical-align:middle; margin-right:3px;
+    background:center / contain no-repeat url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2026%22%3E%3Cdefs%3E%3Cg%20id%3D%22b%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M1%2011%203%204%207%201h11l2%207-5%203Z%22%20fill%3D%22%23ffb600%22%20stroke%3D%22%23935000%22%2F%3E%3Cpath%20d%3D%22M3%204%207%201h11l-5%203Z%22%20fill%3D%22%23fff49a%22%2F%3E%3Cpath%20d%3D%22M13%204l5-3%202%207-5%203Z%22%20fill%3D%22%23cd7200%22%2F%3E%3Cpath%20d%3D%22M2%2010l1.5-5h9l1.4%205Z%22%20fill%3D%22%23ffcf35%22%2F%3E%3Cpath%20d%3D%22M4%205h4l-3%205H3Z%22%20fill%3D%22%23ffeb89%22%2F%3E%3C%2Fg%3E%3C%2Fdefs%3E%3Cuse%20href%3D%22%23b%22%20x%3D%226%22%20y%3D%221%22%2F%3E%3Cuse%20href%3D%22%23b%22%20x%3D%2211%22%20y%3D%2212%22%2F%3E%3Cuse%20href%3D%22%23b%22%20x%3D%220%22%20y%3D%2214%22%2F%3E%3C%2Fsvg%3E");
+}
+
 @import url('https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/nanumsquareround.css');
 .stApp,.stApp button,.stApp input,.stApp [data-testid="stMarkdownContainer"]{
  font-family:'NanumSquareRound','Malgun Gothic',sans-serif!important}
@@ -217,7 +224,7 @@ with st.container(key="hv_mobile_extra"):
         st.page_link("pages/3_선물_시그널_레이더.py", label="선물 시그널 레이더", icon="🚨")
         st.page_link("us_treasury.py", label="미국 국채", icon="🏛️")
         st.page_link("br_treasury.py", label="브라질 국채", icon="🌎")
-        st.page_link("gold_insight.py", label="금 현물", icon="🪙")
+        st.page_link("gold_insight.py", label="금 현물")
         st.caption("페이지별 설정과 로그아웃은 좌측 메뉴에서 이용할 수 있습니다.")
 
 with st.sidebar:
@@ -240,7 +247,7 @@ with st.sidebar:
         ("pages/3_선물_시그널_레이더.py","선물 시그널 레이더","🚨"),
         ("us_treasury.py","미국 국채","🏛️"),
         ("br_treasury.py","브라질 국채","🌎"),
-        ("gold_insight.py","금 현물","🪙"),
+        ("gold_insight.py","금 현물",None),
     ):
         st.page_link(path,label=title,icon=icon,use_container_width=True)
 
