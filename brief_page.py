@@ -73,27 +73,51 @@ def render(d,lines):
     section(558,"01","시장 흐름")
     label(1180,558,f"집계  {n:,}종목",23,muted,False,"r")
     para(615,lines[1])
-    section(773,"02",d["theme_label"])
-    for j,(name,v) in enumerate(d["themes"][:8]):
-        x=60+284*(j%4);y=818+120*(j//4)
-        bg=("#B73339" if v>=2 else "#1D5FA8") if abs(v)>=2 else (
-            "#FDEBE8" if v>0 else "#E5F0FC" if v<0 else "#EFF3F5")
-        box(x,y,268,108,bg)
-        label(x+134,y+31,name,24,"white" if abs(v)>=2 else ink,True,"m",248)
-        label(x+134,y+76,f"{v:+.2f}%",32,"white" if abs(v)>=2 else color(v),True,"m")
-    if not d["themes"]:
-        label(60,910,"테마별 집계 자료가 부족합니다.",25,muted)
-    label(60,1094,d["stock_label"],25,accent)
-    for j,(name,v) in enumerate(d["stocks"][:6]):
-        x=60+382*(j%3);y=1141+43*(j//3)
-        label(x,y,name,24,ink,True,"l",205)
-        label(x+345,y,f"{v:+.2f}%",24,color(v),True,"r")
-    para(1246,lines[2])
-    box(60,1385,1120,199,"#FFF0E3")
-    label(91,1425,"03    다음 관전 포인트",29,accent)
-    para(1481,lines[3],1050,91)
-    label(60,1630,"자료   "+d["source"],21,muted)
-    label(60,1670,d["note"],21,muted,False)
+    section(750,"02","시장 배경과 영향")
+    macro=d.get("macro",[])
+    if macro:
+        label(1180,750,"전 거래일 대비 · 시각은 한국시간",21,muted,False,"r")
+        width=1140//len(macro)
+        for j,q in enumerate(macro):
+            x=60+width*j
+            box(x,789,width-20,145,"#F2F5F7")
+            label(x+16,819,q["name"],23,ink)
+            label(x+16,866,q["level"],30,ink,True,"l",width-48)
+            label(x+16,908,q["delta"],21,color(q["change"]),True,"l",110)
+            label(x+width-34,908,q["time"],18,muted,False,"r",117)
+        para(968,lines[2],rows=4)
+    else:
+        para(812,lines[2],rows=4)
+        label(60,1000,"해외 지표의 최신 시세가 확인되지 않아 국내 시세로만 비교했습니다.",23,muted,False)
+    if d.get("themes"):
+        label(60,1153,"테마별 중앙값",22,muted)
+        for j,(name,v) in enumerate(d["themes"][:4]):
+            x=237+239*j
+            box(x,1128,224,54,"#FDEBE8" if v>0 else "#E5F0FC" if v<0 else "#EFF3F5",10)
+            label(x+112,1155,f"{name}  {v:+.2f}%",22,color(v),True,"m",210)
+    box(60,1210,1120,380,"#FFF0E3")
+    label(91,1254,"03    오늘 남은 일정과 내일의 체크포인트",29,accent)
+    label(1145,1254,"한국시간 기준",21,accent,True,"r")
+    events=d.get("events",[])
+    if events:
+        for j,(clock,name,watch,origin) in enumerate(events[:3]):
+            y=1314+j*46
+            label(91,y,clock,23,accent,True,"l",192)
+            label(298,y,name,24,ink,True,"l",326)
+            label(648,y,watch,22,muted,False,"l",495)
+    else:
+        label(91,1340,"수집한 일정 중 남은 주요 발표가 없습니다. 추가 공지는 별도로 확인하세요." if not d.get("missing")
+              else "일부 일정 조회가 지연되어 주요 발표 여부를 확인할 수 없습니다.",24,muted,False,width=1050)
+    canvas.line((91,1445,1148,1445),fill="#EDCDB7",width=2)
+    para(1478,lines[3],1050,91)
+    sources=d["source"]+(" · Yahoo Finance" if macro else "")
+    origins=list(dict.fromkeys(e[3] for e in events))
+    if origins:
+        sources+="   /   일정  "+", ".join(origins)
+    if d.get("missing"):
+        sources+="   /   조회 불가  "+", ".join(d["missing"])
+    label(60,1625,"자료   "+sources,20,muted)
+    label(60,1667,"마켓맵 자체 테마 중 거래대금 상위 8개 내 등락률 중앙값 상위 4개 · 일정 변경 및 시세 지연 가능",20,muted,False)
     label(60,1710,"정보 제공용 자료입니다. 시세는 지연될 수 있으며, 특정 종목의 매매를 권유하지 않습니다.",21,muted,False)
     png=BytesIO();pdf=BytesIO()
     im.save(png,"PNG")

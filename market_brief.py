@@ -11,10 +11,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 import streamlit as st
+from letter_context import context, backdrop, calendar_text
 
 KST=ZoneInfo("Asia/Seoul")
-FIELDS=("오늘의 제목","시장 흐름","업종과 종목","다음 관전 포인트")
-LIMITS=(32,110,110,85)
+FIELDS=("오늘의 제목","시장 흐름","시장 배경과 영향","관전 포인트")
+LIMITS=(32,125,155,85)
 
 
 DB=Path.home()/".market-insight"/"brief-v1.sqlite"
@@ -78,12 +79,16 @@ def facts(df,stamp,source,mapping):
     themes=df.assign(theme=df.Code.map(mapping)).groupby("theme").agg(
         volume=("Amount","sum"),median=("ChangesRatio","median"),n=("Code","size"))
     top=themes[(themes.n>=3)&(themes.volume>0)].nlargest(8,"volume").sort_values("median",ascending=False)
-    stocks=df[df.Amount>0].nlargest(6,"Amount")
+    concentration=""
+    if len(df)>=30:
+        ranked=df.sort_values("Marcap",ascending=False).ChangesRatio
+        large,rest=ranked.iloc[:10].mean(),ranked.iloc[10:].mean()
+        concentration=f"시총 상위 10종목 평균은 {large:+.2f}%, 나머지 종목은 {rest:+.2f}%였습니다."
     return dict(stamp=stamp[:16],source=source,indices=idx,
         breadth=[int((r>0).sum()),int((r==0).sum()),int((r<0).sum())],
         themes=[[str(k),round(float(row["median"]),2)] for k,row in top.iterrows()],
-        stocks=[[str(v.Name),round(float(v.ChangesRatio),2)] for v in stocks.itertuples()],
-        stock_label="거래대금 상위 종목",theme_label="거래대금 상위 테마 · 등락률 중앙값",
+        concentration=concentration,
+        theme_label="거래대금 상위 테마 · 등락률 중앙값",
         note="마켓맵 자체 테마 분류 · 3종목 이상 · 조회 시각과 체결 시각은 다를 수 있습니다.")
 
 
@@ -96,7 +101,7 @@ def move(value):
 
 
 def draft(d):
-    """Describe the observed distribution only. Missing indices are never estimated."""
+    """Separate observations from possible economic transmission channels."""
     up,flat,down=d["breadth"]
     n=up+flat+down
     diff=up-down
@@ -130,26 +135,20 @@ def draft(d):
         watch=f"조회 종목 중 상승 비중은 {100*up/n:.1f}%입니다. "+(
             "상승세가 절반 이상의 종목으로 확산되는지가 관건입니다." if up*2<n else
             "다음 조회에서도 절반 이상이 상승세를 유지하는지 살펴볼 만합니다.")
-    themes=d["themes"]
-    stocks=d["stocks"]
-    parts=[]
-    if themes:
-        name,high=themes[0]
-        low_name,low=themes[-1]
-        if len(themes)>1 and high!=low:
-            parts.append(f"등락률 중앙값은 {name}({high:+.2f}%)에서 가장 높고 {low_name}({low:+.2f}%)에서 가장 낮았습니다.")
-        elif len(themes)>1:
-            parts.append(f"집계한 {len(themes)}개 테마의 등락률 중앙값은 모두 {high:+.2f}%였습니다.")
+    if len(idx)==2 and all(row[-1]!="중앙값" for row in idx):
+        if a>0 and diff<0:
+            flow+=" 코스피 상승세가 시장 전반으로 확산되지는 않았습니다."
+        elif a<0 and diff>0:
+            flow+=" 코스피가 내렸지만 개별 종목은 상승한 곳이 더 많았습니다."
+        elif a*b>0 and a*diff>0:
+            flow+=" 두 시장의 방향과 종목별 등락 분포가 일치했습니다."
+    events=d.get("events",[])
+    if events:
+        if any("휴장" in v[1] for v in events):
+            watch="휴장 전후로 거래량이 줄면 가격 변동이 커질 수 있습니다. 재개장 전 환율과 해외 증시 변화를 함께 살펴보세요."
         else:
-            parts.append(f"{name} 테마의 등락률 중앙값은 {high:+.2f}%였습니다.")
-        if len(themes)>1 and high>=1 and low<0 and len(title)<20 and len(name)<=7:
-            title+=f" · {name} 강세"
-    if stocks:
-        names=", ".join(f"{k}({v:+.2f}%)" for k,v in stocks[:2])
-        line=f"{d['stock_label']}은 {names}입니다." if len(stocks)>1 else f"{names}의 거래대금이 가장 많았습니다."
-        if len(" ".join(parts+[line]))<=110:
-            parts.append(line)
-    return [title,flow," ".join(parts) or "거래대금 자료가 부족해 비교를 생략합니다.",watch]
+            watch="주요 일정 전후로 원·달러 환율과 국채금리가 같은 방향으로 움직이는지, 국내 증시로 그 영향이 이어지는지 살펴보세요."
+    return [title,flow,backdrop(d),watch]
 
 
 def clear_brief():
@@ -168,7 +167,10 @@ def render_brief(snapshot,mapping,body):
         df,stamp,source=snapshot()
         if set(df.Market)!={"KOSPI","KOSDAQ"}:
             raise ValueError
-        d=facts(df,stamp,source,mapping)
+        with ThreadPoolExecutor(2) as pool:
+            extra=pool.submit(context,stamp)
+            d=facts(df,stamp,source,mapping)
+            d.update(extra.result())
         if d["indices"] and d["indices"][0][-1]!="중앙값":
             d["source"]+=" · 지수 네이버 금융"
         lines=draft(d)
@@ -249,6 +251,10 @@ def render_brief(snapshot,mapping,body):
 def show_result():
     from brief_page import render
     d,lines=st.session_state["_brief_local"]
+    if "events" not in d:
+        st.info("이전 양식의 자료입니다. 다음 생성부터 시장 배경과 주요 일정이 반영됩니다.")
+    if d.get("missing"):
+        st.caption("일정 조회 불가 · "+", ".join(d["missing"])+" · 확인한 일정만 표시합니다.")
     st.subheader("Market Letter"+" · "+d["stamp"]+" 조회")
     st.caption(d["source"]+" · 두 시장 기준 · 필터 미적용 · 편집은 내 화면에만 반영됩니다. 고객 전달 전 기준일과 문구를 확인하세요.")
     with st.expander("제목과 코멘트 편집"):
@@ -257,7 +263,7 @@ def show_result():
             widget=st.text_input if not i else st.text_area
             edited.append(" ".join(widget(field,value=s,key=f"_brief_line{i}").split()))
     if not all(edited) or any(len(v)>n for v,n in zip(edited,LIMITS)):
-        st.warning("모든 항목을 입력하고 제목 32자, 본문 각 110자, 관전 포인트 85자 이내로 줄여 주세요.")
+        st.warning("모든 항목을 입력하고 제목 32자, 시장 흐름 125자, 배경 155자, 관전 포인트 85자 이내로 줄여 주세요.")
         return
     try:
         png,pdf=render(d,edited)
@@ -270,5 +276,9 @@ def show_result():
     b.download_button("이미지 저장",png,file+".png","image/png",use_container_width=True)
     st.image(png,use_container_width=True)
     with st.expander("문자용 코멘트 복사"):
-        st.code("Market Letter · "+d["stamp"]+" 조회\n\n"+"\n\n".join(edited)+"\n\n자료 · "+d["source"],language=None)
+        sections=["Market Letter · "+d["stamp"]+" 조회",*edited[:3]]
+        if d.get("events"):
+            sections.append("주요 일정 (한국시간)\n"+calendar_text(d["events"]))
+        sections.extend([edited[3],"자료 · "+d["source"]+(" · Yahoo Finance" if d.get("macro") else "")])
+        st.code("\n\n".join(sections),language=None)
     st.divider()

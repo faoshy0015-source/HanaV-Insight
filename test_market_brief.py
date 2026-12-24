@@ -20,6 +20,7 @@ with b:
     mb.render_brief(snap,dict.fromkeys("abcdef","테스트"),body)
 """
 
+@patch("market_brief.context",new=lambda stamp:dict(events=[],macro=[],missing=[]))
 class TestBrief(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
@@ -72,7 +73,7 @@ class TestBrief(unittest.TestCase):
         title,flow,sector,watch=brief.draft(d)
         self.assertIn("코스닥 하락",title)
         self.assertIn("163개",flow)
-        self.assertIn("1.08%포인트",watch)
+        self.assertIn("1.08%포인트",sector)
         d["indices"]=[["KOSPI 표본","",.67,"중앙값"],["KOSDAQ 표본","",-.41,"중앙값"]]
         result=brief.draft(d)
         self.assertNotIn("지수","".join(result))
@@ -102,3 +103,56 @@ with patch.object(mm,"snapshot",snapshot):
         self.assertFalse(a.exception)
         self.assertEqual(len(a.get("download_button")),2)
         self.assertTrue(a.get("plotly_chart"))
+
+class TestContext(unittest.TestCase):
+    def test_calendar(self):
+        from letter_context import schedule,published,events_from_ics,KST
+        from datetime import datetime
+        now=datetime(2026,12,24,14,30,tzinfo=KST)
+        e=schedule(now,published())
+        self.assertEqual(e[0][0],"12/25 03:00")
+        self.assertIn("휴장",e[1][1])
+        self.assertEqual(len(schedule(now.replace(day=25,hour=4),published())),1)
+        for month,expected in [(1,"22:30"),(7,"21:30")]:
+            raw=f"""BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20270{month}12T083000
+SUMMARY:Consumer Price Index
+END:VEVENT
+END:VCALENDAR"""
+            ev=events_from_ics(raw.encode(),"BLS")
+            self.assertEqual(ev[0][0].strftime("%H:%M"),expected)
+            self.assertFalse(schedule(ev[0][0],ev))
+        self.assertIn("FOMC",schedule(datetime(2027,1,27,14,tzinfo=KST),published())[0][1])
+        self.assertIn("한국은행",schedule(datetime(2027,1,13,14,tzinfo=KST),published())[0][1])
+
+    def test_rates(self):
+        from letter_context import macro_value,KST
+        from datetime import datetime,timedelta
+        now=datetime(2026,12,24,14,30,tzinfo=KST)
+        meta=dict(symbol="^TNX",regularMarketTime=now.timestamp(),regularMarketPrice=4.05,exchangeTimezoneName="America/New_York")
+        data={"chart":{"result":[dict(meta=meta,timestamp=[now.timestamp()-86400,now.timestamp()],indicators={"quote":[dict(close=[4.,4.05])]})]}}
+        self.assertEqual(macro_value("rate",data,now)["change"],5)
+        self.assertIsNone(macro_value("rate",data,now+timedelta(days=3)))
+
+    def test_full_page(self):
+        from brief_page import render
+        from letter_context import KST,context
+        from datetime import datetime
+        from unittest.mock import patch
+        with patch("letter_context.retrieve",return_value=None):
+            extra=context("2026-12-24 14:00")
+        self.assertEqual(extra["missing"],["BLS","BEA"])
+        self.assertEqual(len(extra["events"]),2)
+        d=dict(**extra,stamp="2026-12-24 14:00",source="test",indices=[["KOSPI","",1,"14:00"],["KOSDAQ","",-1,"14:00"]],
+               themes=[["반도체",.5]],breadth=[3,2,10],concentration="시총 상위 10종목 평균은 +1.00%, 나머지 종목은 -2.00%였습니다.")
+        for change in [0,3,-3]:
+            d["macro"]=[dict(key=k,name=k,level="1",change=change,delta="3",time="12/24 14:00") for k in ("us","rate","fx","oil")]
+            lines=brief.draft(d)
+            if change:
+                self.assertIn("금리",lines[2])
+            self.assertTrue(all(len(x)<=limit for x,limit in zip(lines,brief.LIMITS)))
+            png,pdf=render(d,lines)
+            self.assertTrue(pdf.startswith(b"%PDF"))
+            self.assertTrue(png.startswith(b"\x89PNG"))
