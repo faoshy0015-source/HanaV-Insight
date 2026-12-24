@@ -66,6 +66,38 @@ def read_index(code, stamp):
     return None
 
 
+def sector_moves(df,mapping):
+    """Use liquid groups, then select the turnover leader moving with each group."""
+    rows=df.assign(theme=df.Code.map(mapping)).dropna(subset=["theme","ChangesRatio"])
+    rows=rows.loc[rows.Amount>0].drop_duplicates("Code")
+    groups=rows.groupby("theme").agg(volume=("Amount","sum"),
+                                    median=("ChangesRatio","median"),n=("Code","size"))
+    top=groups[groups.n>=3].nlargest(8,"volume")
+    moves=[]
+    for sign in (1,-1):
+        ranked=top.assign(score=top["median"]*sign).sort_values("score",ascending=False,kind="stable")
+        for name,row in ranked.loc[ranked.score.round(2)>0].head(2).iterrows():
+            candidates=rows.loc[(rows.theme==name)&(rows.ChangesRatio.round(2)*sign>0)]
+            if candidates.empty:
+                continue
+            stock=candidates.nlargest(1,"Amount").iloc[0]
+            moves.append([str(name),round(float(row["median"]),2),str(stock.Name),
+                          round(float(stock.ChangesRatio),2)])
+    return moves
+
+
+def sector_text(moves):
+    lines=[]
+    for tag,sign in [("강세",1),("약세",-1)]:
+        items=[f"{name} {v:+.2f}% ({stock} {pct:+.2f}%)"
+               for name,v,stock,pct in moves if v*sign>0]
+        if items:
+            lines.append(tag+"  "+" · ".join(items))
+    if lines:
+        lines.append("섹터는 등락률 중앙값, 종목은 같은 방향으로 움직인 거래대금 1위 기준입니다.")
+    return "\n".join(lines)
+
+
 def facts(df,stamp,source,mapping):
     with ThreadPoolExecutor(2) as pool:
         idx=list(pool.map(lambda c:read_index(c,stamp),("KOSPI","KOSDAQ")))
@@ -76,9 +108,6 @@ def facts(df,stamp,source,mapping):
             if len(values):
                 idx.append([m+" 표본",f"{len(values):,}종목",round(float(values.median()),2),"중앙값"])
     r=df.ChangesRatio
-    themes=df.assign(theme=df.Code.map(mapping)).groupby("theme").agg(
-        volume=("Amount","sum"),median=("ChangesRatio","median"),n=("Code","size"))
-    top=themes[(themes.n>=3)&(themes.volume>0)].nlargest(8,"volume").sort_values("median",ascending=False)
     concentration=""
     if len(df)>=30:
         ranked=df.sort_values("Marcap",ascending=False).ChangesRatio
@@ -86,10 +115,7 @@ def facts(df,stamp,source,mapping):
         concentration=f"시총 상위 10종목 평균은 {large:+.2f}%, 나머지 종목은 {rest:+.2f}%였습니다."
     return dict(stamp=stamp[:16],source=source,indices=idx,
         breadth=[int((r>0).sum()),int((r==0).sum()),int((r<0).sum())],
-        themes=[[str(k),round(float(row["median"]),2)] for k,row in top.iterrows()],
-        concentration=concentration,
-        theme_label="거래대금 상위 테마 · 등락률 중앙값",
-        note="마켓맵 자체 테마 분류 · 3종목 이상 · 조회 시각과 체결 시각은 다를 수 있습니다.")
+        sectors=sector_moves(df,mapping),concentration=concentration)
 
 
 def direction(value):
@@ -251,8 +277,8 @@ def render_brief(snapshot,mapping,body):
 def show_result():
     from brief_page import render
     d,lines=st.session_state["_brief_local"]
-    if "events" not in d:
-        st.info("이전 양식의 자료입니다. 다음 생성부터 시장 배경과 주요 일정이 반영됩니다.")
+    if "sectors" not in d:
+        st.info("이전 양식의 자료입니다. 다음 생성부터 강세·약세 섹터와 대표 종목이 반영됩니다.")
     if d.get("missing"):
         st.caption("일정 조회 불가 · "+", ".join(d["missing"])+" · 확인한 일정만 표시합니다.")
     st.subheader("Market Letter"+" · "+d["stamp"]+" 조회")
@@ -277,6 +303,9 @@ def show_result():
     st.image(png,use_container_width=True)
     with st.expander("문자용 코멘트 복사"):
         sections=["Market Letter · "+d["stamp"]+" 조회",*edited[:3]]
+        sectors=sector_text(d.get("sectors",[]))
+        if sectors:
+            sections.append(sectors)
         if d.get("events"):
             sections.append("주요 일정 (한국시간)\n"+calendar_text(d["events"]))
         sections.extend([edited[3],"자료 · "+d["source"]+(" · Yahoo Finance" if d.get("macro") else "")])

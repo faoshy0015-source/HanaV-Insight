@@ -156,3 +156,19 @@ END:VCALENDAR"""
             png,pdf=render(d,lines)
             self.assertTrue(pdf.startswith(b"%PDF"))
             self.assertTrue(png.startswith(b"\x89PNG"))
+
+class SectorTests(unittest.TestCase):
+    def test_selection(self):
+        import pandas as pd
+        df=pd.DataFrame(dict(Code=list("abcdefghi"),Name=list("ABCDEFGHI"),
+              Amount=[100,10,20,100,20,10,20,10,10],
+              ChangesRatio=[-1,3,2,1,-2,-5,0,1,-1]))
+        mapping=dict(zip(df.Code,["상승A"]*3+["하락B"]*3+["보합C"]*3))
+        moves=brief.sector_moves(df,mapping)
+        self.assertEqual(moves,[["상승A",2.0,"C",2.0],["하락B",-2.0,"E",-2.0]])
+        self.assertIn("E -2.00%",brief.sector_text(moves))
+        for sign,absent in [(1,"약세"),(-1,"강세")]:
+            df["ChangesRatio"]=sign
+            self.assertNotIn(absent,brief.sector_text(brief.sector_moves(df,mapping)))
+        self.assertFalse(brief.sector_moves(df,{}))
+        self.assertFalse(brief.sector_moves(df.iloc[:2],mapping))

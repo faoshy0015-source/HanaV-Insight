@@ -51,52 +51,69 @@ def render(d,lines):
     def section(y,num,name):
         label(60,y,num,24,accent)
         label(110,y,name,32)
-    box(0,0,1240,233,ink,0)
-    box(60,46,10,28,"#FFAC72",1)
-    label(88,60,"MARKET INSIGHT     /     Market Letter",26,"#FFCA9E")
-    label(1180,60,d["stamp"]+"  KST  ·  "+d.get("time_label","조회"),23,"white",True,"r")
-    label(58,150,lines[0],51,"white",width=1120)
+    box(0,0,1240,195,ink,0)
+    box(60,34,10,28,"#FFAC72",1)
+    label(88,48,"MARKET INSIGHT     /     Market Letter",26,"#FFCA9E")
+    label(1180,48,d["stamp"]+"  KST  ·  "+d.get("time_label","조회"),23,"white",True,"r")
+    label(58,121,lines[0],51,"white",width=1120)
     for j,(name,v,p,t) in enumerate(d["indices"]):
         x=60+570*j
-        box(x,262,550,130,"#F0F5F7")
-        label(x+24,296,name,24,muted)
-        label(x+524,296,t,22,muted,False,"r")
-        label(x+24,351,v,38,width=311)
-        label(x+524,351,f"{p:+.2f}%",36,color(p),True,"r")
+        box(x,216,550,116,"#F0F5F7")
+        label(x+24,247,name,24,muted)
+        label(x+524,247,t,22,muted,False,"r")
+        label(x+24,298,v,38,width=311)
+        label(x+524,298,f"{p:+.2f}%",36,color(p),True,"r")
     n=sum(d["breadth"])
     x=60
     for j,(s,v,c) in enumerate(zip(["상승","보합","하락"],d["breadth"],[red,muted,blue])):
         w=round(1120*v/n)
-        if w: box(x,432,w,14,c,0)
+        if w: box(x,353,w,14,c,0)
         x+=w
-        label(60+560*j,483,f"{s}  {v:,}",25,c,True,["l","m","r"][j])
-    section(558,"01","시장 흐름")
-    label(1180,558,f"집계  {n:,}종목",23,muted,False,"r")
-    para(615,lines[1])
-    section(750,"02","시장 배경과 영향")
+        label(60+560*j,395,f"{s}  {v:,}",25,c,True,["l","m","r"][j])
+    section(450,"01","시장 흐름")
+    label(1180,450,f"집계  {n:,}종목",23,muted,False,"r")
+    para(500,lines[1])
+    section(625,"02","시장 배경과 영향")
     macro=d.get("macro",[])
     if macro:
-        label(1180,750,"전 거래일 대비 · 시각은 한국시간",21,muted,False,"r")
+        label(1180,625,"전 거래일 대비 · 시각은 한국시간",21,muted,False,"r")
         width=1140//len(macro)
         for j,q in enumerate(macro):
             x=60+width*j
-            box(x,789,width-20,145,"#F2F5F7")
-            label(x+16,819,q["name"],23,ink)
-            label(x+16,866,q["level"],30,ink,True,"l",width-48)
-            label(x+16,908,q["delta"],21,color(q["change"]),True,"l",110)
-            label(x+width-34,908,q["time"],18,muted,False,"r",117)
-        para(968,lines[2],rows=4)
+            box(x,660,width-20,135,"#F2F5F7")
+            label(x+16,687,q["name"],23,ink)
+            label(x+16,732,q["level"],30,ink,True,"l",width-48)
+            label(x+16,773,q["delta"],21,color(q["change"]),True,"l",110)
+            label(x+width-34,773,q["time"],18,muted,False,"r",117)
+        para(827,lines[2],rows=4)
     else:
-        para(812,lines[2],rows=4)
-        label(60,1000,"해외 지표의 최신 시세가 확인되지 않아 국내 시세로만 비교했습니다.",23,muted,False)
-    if d.get("themes"):
-        label(60,1153,"테마별 중앙값",22,muted)
-        for j,(name,v) in enumerate(d["themes"][:4]):
-            x=237+239*j
-            box(x,1128,224,54,"#FDEBE8" if v>0 else "#E5F0FC" if v<0 else "#EFF3F5",10)
-            label(x+112,1155,f"{name}  {v:+.2f}%",22,color(v),True,"m",210)
+        para(690,lines[2],rows=4)
+        label(60,868,"해외 지표의 최신 시세가 확인되지 않아 국내 시세로만 비교했습니다.",23,muted,False)
+    section(1010,"03","섹터별 강약과 대표 종목")
+    label(1180,1010,"섹터 중앙값  /  종목 등락률",21,muted,False,"r")
+    moves=d.get("sectors",[])
+    for j,(tag,sign,bg,fg) in enumerate([("강세",1,"#FFF0EE",red),("약세",-1,"#EBF4FF",blue)]):
+        x=60+570*j
+        box(x,1043,550,146,bg)
+        label(x+20,1072,tag,24,fg)
+        label(x+280,1072,"대표 종목",21,muted)
+        group=[row for row in moves if row[1]*sign>0]
+        if not group:
+            msg="해당 방향의 섹터 없음" if moves else "비교할 섹터 자료가 없습니다."
+            label(x+20,1138,msg,23,muted,False)
+        for i,(name,value,stock,change) in enumerate(group[:2]):
+            y=1117+i*44
+            label(x+20,y,name,23,ink,True,"l",146)
+            label(x+252,y,f"{value:+.2f}%",22,fg,True,"r",82)
+            short=stock
+            if font(17,True).getlength(short)>155:
+                while short and font(17,True).getlength(short+"…")>155:
+                    short=short[:-1]
+                short+="…"
+            label(x+280,y,short,22,ink,True,"l",155)
+            label(x+532,y,f"{change:+.2f}%",22,fg,True,"r",90)
     box(60,1210,1120,380,"#FFF0E3")
-    label(91,1254,"03    오늘 남은 일정과 내일의 체크포인트",29,accent)
+    label(91,1254,"04    오늘 남은 일정과 내일의 체크포인트",29,accent)
     label(1145,1254,"한국시간 기준",21,accent,True,"r")
     events=d.get("events",[])
     if events:
@@ -117,8 +134,8 @@ def render(d,lines):
     if d.get("missing"):
         sources+="   /   조회 불가  "+", ".join(d["missing"])
     label(60,1625,"자료   "+sources,20,muted)
-    label(60,1667,"마켓맵 자체 테마 중 거래대금 상위 8개 내 등락률 중앙값 상위 4개 · 일정 변경 및 시세 지연 가능",20,muted,False)
-    label(60,1710,"정보 제공용 자료입니다. 시세는 지연될 수 있으며, 특정 종목의 매매를 권유하지 않습니다.",21,muted,False)
+    label(60,1667,"마켓맵 거래대금 상위 8개 테마 중 등락률 중앙값 기준 · 대표 종목은 같은 방향으로 움직인 종목 중 거래대금 1위",20,muted,False)
+    label(60,1710,"일정 변경 및 시세 지연 가능성이 있으며, 특정 종목의 매매를 권유하지 않습니다.",21,muted,False)
     png=BytesIO();pdf=BytesIO()
     im.save(png,"PNG")
     im.save(pdf,"PDF",resolution=150,quality=95)
