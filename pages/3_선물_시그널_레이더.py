@@ -8,8 +8,9 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 import market_graphics as mg264
-from futures_radar_engine import (KST, now, parse_contracts, token, get_contract,
+from futures_radar_engine import (KST, now, parse_contracts, get_contract,
                                   analyze, fresh, append_history, news_candidates, load_front_contracts, telegram)
+from kis_session import access_token, setting
 from trading_sidebar import render_trading_sidebar
 
 render_trading_sidebar()
@@ -19,17 +20,6 @@ st.markdown("""<div style="padding:18px 24px;border-radius:13px;background:linea
 <div style="font-size:29px;font-weight:850">Market Insight · Futures Radar</div>
 <div>지수선물 · 주식선물 장중 이상징후 탐지</div></div>""",unsafe_allow_html=True)
 st.caption("KIS REST 조회 기반 · 실시간 체결 스트리밍 아님 · 주문 기능 없음 · 주간장 감시용")
-
-def setting(name):
-    try:
-        val=st.secrets.get(name,"")
-        if isinstance(val,str) and val.strip(): return val.strip()
-    except Exception: pass
-    return os.getenv(name,"").strip()
-
-@st.cache_data(ttl=72000,show_spinner=False)
-def access_token(key,secret):
-    return token(key,secret)
 
 @st.cache_data(ttl=55,show_spinner=False)
 def collect(key,secret,contracts):
@@ -240,4 +230,3 @@ def monitor():
     st.caption("휴대폰 알림은 텔레그램 설정 및 자동 전송 활성화 시 작동합니다. 독립 서버를 실행하지 않으면 앱을 닫을 때 감시가 중단됩니다.")
 
 monitor()
-

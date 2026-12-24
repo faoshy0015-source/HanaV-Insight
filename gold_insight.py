@@ -7,6 +7,7 @@ from gold_data import daily, snapshot, KST, KRX
 from gold_math import reference, premium, target, buy, sale
 from treasury_budget import budget_input
 import gold_krx as krx
+import gold_kis as kis
 
 @st.cache_data(ttl=28,show_spinner=False)
 def current():
@@ -71,6 +72,8 @@ if refresh:
     read_quotes.clear()
     current.clear()
     krx.quote.clear()
+    kis.quote.clear()
+    st.session_state.pop('gold_kis_pause',None)
 with st.spinner("금 현물과 환율 조회 중"):
     data=read_quotes()
 hist=daily(data)
@@ -83,15 +86,18 @@ local=float(kseries.iloc[-1])
 spot=float(matched.iloc[-1].gold_days)
 fx=float(matched.iloc[-1].fx_days)
 app,secret=krx.credentials()
-connected=bool(app and secret)
+kis_key,kis_secret=kis.credentials()
+use_kis=bool(kis_key and kis_secret)
+connected=use_kis or bool(app and secret)
+provider="한투" if use_kis else "키움"
 override=not manual and left.toggle("KRX 현재가만 직접 입력",key="gold_krx_only")
 auto=False
 if connected and not manual and not override:
     auto=left.toggle("장중 15초 자동 조회",value=True,key="gold_auto")
-if not connected and not manual:
-    with st.expander("KRX 장중 시세 연결 안내"):
-        st.write("키움 REST API 실전용 KIWOOM_APP_KEY와 KIWOOM_SECRET_KEY를 서버 Secrets에 등록하고 서버의 외부 접속 IP를 키움에 허용하세요. 한국투자증권 키와 별개입니다.")
-        st.caption("연결 전에는 KRX 현재가만 직접 입력할 수 있습니다. 금 99.99 1kg 종목의 1g당 가격을 사용하세요.")
+if use_kis and not manual and not override:
+    st.caption("한투 KIS · 금 99.99 1kg 조회 시도 · 장외에는 시세 새로고침으로 연결을 확인하세요.")
+elif not connected and not manual:
+    st.caption("한투 KIS_APP_KEY · KIS_APP_SECRET 미설정 · KRX 현재가만 직접 입력할 수 있습니다.")
 if override:
     local=st.number_input("KRX 금 99.99 현재가 (원/g)",min_value=10.,step=10.,value=None,key="gold_only",placeholder="현재가 입력")
 if manual:
@@ -128,15 +134,25 @@ def board(local,spot,fx):
         else:
             if local is None:
                 local=float(kseries.iloc[-1])
-            if connected and not override and session:
-                tick,error=krx.quote(app,secret)
+            if connected and not override and (session or (use_kis and st.session_state.pop("gold_kis_probe",False))):
+                pause=st.session_state.get("gold_kis_pause")
+                if use_kis and pause and (now-pause[0]).total_seconds()<300:
+                    tick,error=None,pause[1]
+                elif use_kis:
+                    tick,error=kis.quote(kis_key,kis_secret)
+                    if error:
+                        st.session_state["gold_kis_pause"]=(now,error)
+                else:
+                    tick,error=krx.quote(app,secret)
                 if error:
-                    st.warning(error)
+                    st.warning(error+(" · 5분 뒤 재시도 또는 시세 새로고침" if use_kis else ""))
                 if tick and tick[1].date()==now.date():
                     local,stamp=tick
-                    valid=krx.fresh(stamp,pd.Timestamp.now(tz=KST),120)
-                    label="체결" if valid else "지연"
-                    local_time=f"키움 · {stamp:%m/%d %H:%M:%S} {label}"
+                    valid=session and krx.fresh(stamp,pd.Timestamp.now(tz=KST),120)
+                    label="1분봉" if use_kis else "체결"
+                    if not valid:
+                        label+=" · 지연" if session else " · 장외"
+                    local_time=f"{provider} · {stamp:%m/%d %H:%M:%S} {label}"
         now=pd.Timestamp.now(tz=KST)
         ready=valid and all(krx.fresh(t,now,600) for t in (ts,tf))
     ref=reference(spot,fx)
@@ -153,11 +169,12 @@ def board(local,spot,fx):
 <aside><span>−5% 이하</span><span>−1%</span><span>0%</span><span>+1%</span><span>+5% 이상</span></aside></div>""")
     else:
         html('<div class="gbar">국내 프리미엄　<strong>비교 대기</strong>　종가와 장중 시세는 비교하지 않습니다.</div>')
-    st.caption("한국시간 · 키움 체결 2분 이내, 국제 금·환율 각각 10분 이내 기준입니다. 직접 입력한 값은 그대로 사용합니다.")
+    st.caption("한국시간 · 국내 분봉 또는 체결 2분 이내, 국제 금·환율 각각 10분 이내 기준입니다. 직접 입력한 값은 그대로 사용합니다.")
     if auto and session:
         st.caption("상단 시세만 자동 갱신됩니다. 아래 계산에 최신 시세를 적용하려면 시세 새로고침을 누르세요.")
     st.session_state["gold_board"]=(local,spot,fx,gap,local_time,ready)
 
+st.session_state["gold_kis_probe"]=bool(refresh and use_kis and not krx.in_session(pd.Timestamp.now(tz=KST)))
 board(local,spot,fx)
 board_values=st.session_state["gold_board"]
 if refresh or not auto or "gold_calc" not in st.session_state or not board_values[-1] or not st.session_state["gold_calc"][-1] or st.session_state.get("gold_prev_auto")!=auto:
@@ -296,5 +313,5 @@ with guide:
 with st.expander("시세 출처와 계산 기준"):
     st.write("KRX 금 99.99 1kg 종목의 1g 가격을 사용합니다. 미니금과 장외 골드바 시세는 다를 수 있습니다. 장내 거래 시간은 09:00~15:30이며 호가 단위는 10원입니다.")
     st.write("국제 금 현물(USD/트로이온스) × 원·달러 환율 ÷ 31.1034768 = 국제 금 원화 환산가(원/g). 국내 프리미엄은 KRX 가격을 환산가로 나눈 뒤 1을 뺀 비율입니다.")
-    st.write("키움 금 99.99 1kg 체결가(ka50079)는 평일 09:00~15:30에 조회합니다. 장중 연동 시 국제 금·환율은 약 30초, 일별 자료는 5분간 저장합니다. 종가와 현물 시세는 기준 시각이 다릅니다. 조회 불가 시에는 보관한 2026.11.26~12.23 일별 자료를 사용합니다. 차트의 날짜를 확인하세요.")
+    st.write("금 99.99 1kg은 한투 현재가·당일 분봉으로 조회를 시도합니다. 한투 키가 없으면 키움 체결가(ka50079)를 이용합니다. 자동 조회는 평일 09:00~15:30에 조회합니다. 장중 연동 시 국제 금·환율은 약 30초, 일별 자료는 5분간 저장합니다. 종가와 현물 시세는 기준 시각이 다릅니다. 조회 불가 시에는 보관한 2026.11.26~12.23 일별 자료를 사용합니다. 차트의 날짜를 확인하세요.")
     st.markdown(f"[KRX 일별 종가 · 주가맵]({KRX}) · [Gold API](https://gold-api.com/assets/gold) · [Yahoo 환율](https://finance.yahoo.com/quote/KRW=X/) · [국제 금 일별](https://kr.investing.com/currencies/xau-usd-historical-data) · [환율 일별](https://kr.investing.com/currencies/usd-krw-historical-data)")

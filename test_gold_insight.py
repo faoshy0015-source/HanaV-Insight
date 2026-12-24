@@ -91,3 +91,50 @@ class IntradayTests(unittest.TestCase):
             self.assertFalse(a.exception)
             self.assertTrue(a.session_state["gold_board"][-1])
             self.assertEqual(a.session_state["gold_board"][0],166660)
+
+
+class KISTests(unittest.TestCase):
+    def test_reject(self):
+        import gold_kis as kis
+        for code in ["04020100","040200","005930"]:
+            self.assertFalse(kis.identity({"stck_shrn_iscd":code}))
+        self.assertFalse(kis.identity(dict(stck_shrn_iscd="04020000",hts_kor_isnm="미니금")))
+        self.assertTrue(kis.identity(dict(hts_kor_isnm="금 99.99_1kg")))
+        now=pd.Timestamp("2026-12-24 13:00:05",tz=KST)
+        row=dict(stck_bsop_date="20261224",stck_cntg_hour="130000",cntg_vol="3",stck_prpr="165000")
+        for change in [dict(stck_bsop_date="20261223"),dict(cntg_vol="0"),dict(stck_cntg_hour="130100")]:
+            self.assertIsNone(kis.minute({"output2":[dict(row,**change)]},now))
+        self.assertEqual(kis.minute({"output2":[row]},now)[0],165000)
+
+    @patch("gold_kis.access_token",return_value="test")
+    @patch("gold_kis.get_json")
+    def test_lookup(self,get,auth):
+        import gold_kis as kis
+        kis.quote.clear()
+        get.side_effect=[{"output":{}},{"output":{"stck_shrn_iscd":"04020100","stck_prpr":"165000"}}]
+        tick,error=kis.quote("abc","test")
+        self.assertIsNone(tick)
+        self.assertIn("종목 확인 실패",error)
+        self.assertEqual([c.args[-1]["FID_INPUT_ISCD"] for c in get.call_args_list],list(kis.CODES))
+        kis.quote.clear()
+
+    @patch("gold_krx.in_session",return_value=True)
+    @patch("gold_kis.credentials",return_value=("test","test"))
+    @patch("gold_kis.access_token",return_value="test")
+    @patch("gold_kis.get_json")
+    @patch("gold_kis.datetime")
+    def test_kis_screen(self,clock,get,*_):
+        from datetime import datetime
+        import gold_kis as kis
+        now=pd.Timestamp.now(tz=KST)
+        clock.now.return_value=now.replace(hour=13,minute=0,second=0)
+        clock.strptime.side_effect=datetime.strptime
+        row=dict(stck_bsop_date=now.strftime("%Y%m%d"),stck_cntg_hour="125900",cntg_vol="3",stck_prpr="165000")
+        get.side_effect=[{"output":dict(stck_shrn_iscd="04020000",stck_prpr="165010")},{"output2":[row]}]
+        kis.quote.clear()
+        with patch("gold_data.snapshot",return_value={}):
+            a=AppTest.from_file(str(Path(__file__).with_name("gold_insight.py"))).run(timeout=12)
+            self.assertFalse(a.exception)
+            self.assertTrue(any("165,000원/g" in e.value and "한투" in e.value and "1분봉" in e.value for e in a.markdown))
+        self.assertEqual(get.call_args.args[4],"FHKST03010200")
+        kis.quote.clear()
