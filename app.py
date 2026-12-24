@@ -88,6 +88,14 @@ section[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current
 .insight-nav-brand{font-size:26px;font-weight:900;color:#fff;line-height:1.2;padding:12px 0 2px}
 .insight-nav-brand strong{color:#6de2b7}
 .insight-nav-subtitle{font-size:11px;color:#d5e6df;line-height:1.5;margin-bottom:8px}
+.insight-shortcuts{display:grid;gap:3px;margin:0 0 10px}
+.insight-shortcuts small{color:#ffdc8b;font-size:13px;font-weight:800;padding:0 8px 5px}
+section[data-testid="stSidebar"] .insight-shortcuts a{
+ display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:9px;
+ color:#f3fffa!important;text-decoration:none;font-size:15px;font-weight:700;line-height:1.4}
+.insight-shortcuts a::after{content:"↗";margin-left:auto;color:#93eacd;font-size:17px}
+.insight-shortcuts a:hover,.insight-shortcuts a:focus-visible{background:#0b8067}
+.insight-shortcuts a:focus-visible{outline:2px solid #ffdc8b}
 .insight-global-label{font-size:21px;font-weight:850;color:#08634f;padding-top:7px}
 </style>""",unsafe_allow_html=True)
 
@@ -278,6 +286,11 @@ if st.session_state.pop("_insight_open_analyzer", False) and page.url_path != "a
 
 with st.sidebar:
     st.divider()
+    st.markdown("""<nav class="insight-shortcuts" aria-label="관리자 전용 바로가기">
+<small>🔐 관리자 전용</small>
+<a href="https://corporate-finder-khahn.streamlit.app/" target="_blank" rel="noopener noreferrer" title="Corporate Finder 새 탭에서 열기"><span aria-hidden="true">🏢</span>Corporate Finder</a>
+<a href="https://pensiontax-khahn.streamlit.app/" target="_blank" rel="noopener noreferrer" title="HanaV Pension Lab 새 탭에서 열기"><span aria-hidden="true">🧮</span>HanaV Pension Lab</a>
+</nav>""",unsafe_allow_html=True)
     if st.button("🔒 로그아웃",key="_insight_logout",use_container_width=True):
         for key in list(st.session_state.keys()):
             del st.session_state[key]
