@@ -18,7 +18,7 @@ def font(size,bold):
 def render(d,lines):
     im=Image.new("RGB",(1240,1754),"white")
     canvas=ImageDraw.Draw(im)
-    ink="#102F42";muted="#476375";green="#006B60";red="#B73339";blue="#1D5FA8"
+    ink="#102F42";muted="#476375";accent="#98400E";red="#B73339";blue="#1D5FA8"
     def color(v):
         return red if v>0 else blue if v<0 else muted
     def box(x,y,w,h,bg,r=16):
@@ -49,11 +49,11 @@ def render(d,lines):
                 return
         raise ValueError("문장을 줄여 주세요.")
     def section(y,num,name):
-        label(60,y,num,24,green)
+        label(60,y,num,24,accent)
         label(110,y,name,32)
     box(0,0,1240,233,ink,0)
-    box(60,46,10,28,"#60E0BE",1)
-    label(88,60,"MARKET  INSIGHT     /     국내 증시 브리핑",26,"#91E7D5")
+    box(60,46,10,28,"#FFAC72",1)
+    label(88,60,"MARKET INSIGHT     /     Market Letter",26,"#FFCA9E")
     label(1180,60,d["stamp"]+"  KST  ·  "+d.get("time_label","조회"),23,"white",True,"r")
     label(58,150,lines[0],51,"white",width=1120)
     for j,(name,v,p,t) in enumerate(d["indices"]):
@@ -83,14 +83,14 @@ def render(d,lines):
         label(x+134,y+76,f"{v:+.2f}%",32,"white" if abs(v)>=2 else color(v),True,"m")
     if not d["themes"]:
         label(60,910,"테마별 집계 자료가 부족합니다.",25,muted)
-    label(60,1094,d["stock_label"],25,green)
+    label(60,1094,d["stock_label"],25,accent)
     for j,(name,v) in enumerate(d["stocks"][:6]):
         x=60+382*(j%3);y=1141+43*(j//3)
         label(x,y,name,24,ink,True,"l",205)
         label(x+345,y,f"{v:+.2f}%",24,color(v),True,"r")
     para(1246,lines[2])
-    box(60,1385,1120,199,"#E5F6F0")
-    label(91,1425,"03    다음 관전 포인트",29,green)
+    box(60,1385,1120,199,"#FFF0E3")
+    label(91,1425,"03    다음 관전 포인트",29,accent)
     para(1481,lines[3],1050,91)
     label(60,1630,"자료   "+d["source"],21,muted)
     label(60,1670,d["note"],21,muted,False)

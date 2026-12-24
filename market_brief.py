@@ -186,10 +186,31 @@ def render_brief(snapshot,mapping,body):
     def remember_mode(mode):
         st.session_state["_brief_mode"]=mode
 
-    open_brief=st.button("시황 원페이퍼 열기" if reuse else "시황 원페이퍼 생성",
-                         icon=":material/description:",type="primary",key="map_brief",on_click=remember_mode,args=(bool(reuse),),
-                         use_container_width=True)
-    previous=bool(row and not reuse and st.button("직전 시황 열기",key="map_previous"))
+    st.markdown("""<style>
+    .stApp .st-key-letter_action button {
+        background:#FFE1CA !important;
+        border:1px solid #F2A268 !important;
+        color:#803106 !important;
+        font-weight:750 !important;
+    }
+    .stApp .st-key-letter_action button :is(p,span,svg) {
+        color:#803106 !important;
+        font-weight:700 !important;
+    }
+    .stApp .st-key-letter_action button:hover {
+        background:#FFCCA6 !important;
+        border-color:#D87432 !important;
+    }
+    .stApp .st-key-letter_action button:focus-visible {
+        outline:3px solid #A6440D !important;
+        outline-offset:2px;
+    }
+    </style>""",unsafe_allow_html=True)
+    with st.container(key="letter_action"):
+        open_brief=st.button("Market Letter 열기" if reuse else "Market Letter 생성",
+                             icon=":material/description:",type="primary",key="map_brief",
+                             on_click=remember_mode,args=(bool(reuse),),use_container_width=True)
+    previous=bool(row and not reuse and st.button("직전 Market Letter 열기",key="map_previous"))
     if open_brief and st.session_state.pop("_brief_mode",False) and row:
         previous=True
     if open_brief or previous:
@@ -212,12 +233,12 @@ def render_brief(snapshot,mapping,body):
         created=datetime.fromtimestamp(row[0],KST)
         next_time=datetime.fromtimestamp(row[0]+INTERVAL,KST)
         status=f"다음 생성 {next_time:%m/%d %H:%M:%S}" if reuse else "새 시황 생성 가능"
-        st.caption(f"전 직원 공통 · {created:%m/%d %H:%M} 생성 · {status} (KST)")
+        st.caption(f"사용자 공통 · {created:%m/%d %H:%M} 생성 · {status} (KST)")
     else:
-        st.caption("전 직원 공통 1시간에 한 번 생성 · 열람과 저장은 제한 없음")
+        st.caption("사용자 공통 · 1시간에 한 번 생성 · 열람과 저장은 제한 없음")
     if st.session_state.get("_brief_open") and "_brief_local" in st.session_state:
         with body:
-            if st.button("시황 닫기",key="map_close"):
+            if st.button("Market Letter 닫기",key="map_close"):
                 clear_brief()
                 st.rerun()
             if row and row[0]!=st.session_state.get("_brief_id"):
@@ -228,7 +249,7 @@ def render_brief(snapshot,mapping,body):
 def show_result():
     from brief_page import render
     d,lines=st.session_state["_brief_local"]
-    st.subheader("시황 원페이퍼"+" · "+d["stamp"]+" 조회")
+    st.subheader("Market Letter"+" · "+d["stamp"]+" 조회")
     st.caption(d["source"]+" · 두 시장 기준 · 필터 미적용 · 편집은 내 화면에만 반영됩니다. 고객 전달 전 기준일과 문구를 확인하세요.")
     with st.expander("제목과 코멘트 편집"):
         edited=[]
@@ -243,11 +264,11 @@ def show_result():
     except (OSError,ValueError):
         st.error("한글 폰트 설치 상태 또는 문장 길이를 확인하세요.")
         return
-    file="Market_Brief_"+datetime.strptime(d["stamp"],"%Y-%m-%d %H:%M").strftime("%Y%m%d_%H%M")
+    file="Market_Letter_"+datetime.strptime(d["stamp"],"%Y-%m-%d %H:%M").strftime("%Y%m%d_%H%M")
     a,b=st.columns(2)
     a.download_button("PDF 저장",pdf,file+".pdf","application/pdf",use_container_width=True)
     b.download_button("이미지 저장",png,file+".png","image/png",use_container_width=True)
     st.image(png,use_container_width=True)
     with st.expander("문자용 코멘트 복사"):
-        st.code(d["stamp"]+" 조회\n\n"+"\n\n".join(edited)+"\n\n자료 · "+d["source"],language=None)
+        st.code("Market Letter · "+d["stamp"]+" 조회\n\n"+"\n\n".join(edited)+"\n\n자료 · "+d["source"],language=None)
     st.divider()
