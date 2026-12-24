@@ -289,7 +289,7 @@ with st.sidebar:
     st.markdown("""<nav class="insight-shortcuts" aria-label="관리자 전용 바로가기">
 <small>🔐 관리자 전용</small>
 <a href="https://corporate-finder-khahn.streamlit.app/" target="_blank" rel="noopener noreferrer" title="Corporate Finder 새 탭에서 열기"><span aria-hidden="true">🏢</span>Corporate Finder</a>
-<a href="https://pensiontax-khahn.streamlit.app/" target="_blank" rel="noopener noreferrer" title="HanaV Pension Lab 새 탭에서 열기"><span aria-hidden="true">🧮</span>HanaV Pension Lab</a>
+<a href="https://pensiontax-khahn.streamlit.app/" target="_blank" rel="noopener noreferrer" title="Pension Lab 새 탭에서 열기"><span aria-hidden="true">🧮</span>Pension Lab</a>
 </nav>""",unsafe_allow_html=True)
     if st.button("🔒 로그아웃",key="_insight_logout",use_container_width=True):
         for key in list(st.session_state.keys()):
