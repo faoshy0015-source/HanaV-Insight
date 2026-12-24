@@ -72,11 +72,13 @@ def history(url):
     return rows
 
 
-def snapshot():
+def snapshot(current_only=False):
     jobs={"krx":lambda:parse_krx(fetch(KRX).content.decode("utf-8")),
           "gold":international,"fx":exchange,
           "gold_days":lambda:history("https://kr.investing.com/currencies/xau-usd-historical-data"),
           "fx_days":lambda:history("https://kr.investing.com/currencies/usd-krw-historical-data")}
+    if current_only:
+        jobs={k:jobs[k] for k in ("gold","fx")}
     now=pd.Timestamp.now(tz=KST)
     data={}
     with ThreadPoolExecutor(max_workers=5) as pool:

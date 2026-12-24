@@ -6,6 +6,12 @@ import streamlit as st
 from gold_data import daily, snapshot, KST, KRX
 from gold_math import reference, premium, target, buy, sale
 from treasury_budget import budget_input
+import gold_krx as krx
+
+@st.cache_data(ttl=28,show_spinner=False)
+def current():
+    return snapshot(current_only=True)
+
 
 @st.cache_data(ttl=300,show_spinner=False)
 def read_quotes():
@@ -60,30 +66,37 @@ html("""<style>
 <div class="goldhero"><span>MARKET INSIGHT　 /　 GOLD</span><b>금 현물</b>국제 금값과 환율이 국내 금 가격에 미치는 영향을 비교합니다.</div>""")
 left,right=st.columns([3,1])
 manual=left.toggle("시세 직접 입력",key="gold_manual")
-if right.button("시세 새로고침",type="primary",use_container_width=True):
+refresh=right.button("시세 새로고침",type="primary",use_container_width=True)
+if refresh:
     read_quotes.clear()
+    current.clear()
+    krx.quote.clear()
 with st.spinner("금 현물과 환율 조회 중"):
     data=read_quotes()
 hist=daily(data)
 matched=hist.dropna().copy()
 matched["원화 환산"]=reference(matched.gold_days,matched.fx_days)
 matched["괴리율"]=premium(matched.krx,matched.gold_days,matched.fx_days)
-today=pd.Timestamp.now(tz=KST).date()
 kseries=hist.krx.dropna()
 kdate=kseries.index[-1].date()
 local=float(kseries.iloc[-1])
-live_ok=all(k in data for k in ("gold","fx")) and (today-kdate).days <= 4
-if live_ok:
-    spot,ts=data["gold"]
-    fx,tf=data["fx"]
-    gold_time=f"Gold API · {ts:%m/%d %H:%M}"
-    fx_time=f"Yahoo · {tf:%m/%d %H:%M}"
-    local_time=f"{kdate:%Y.%m.%d} 종가"
-else:
-    common=matched.iloc[-1]
-    local,spot,fx=map(float,[common.krx,common.gold_days,common.fx_days])
-    local_time=gold_time=fx_time=f"{common.name:%Y.%m.%d} 일별 자료"
+spot=float(matched.iloc[-1].gold_days)
+fx=float(matched.iloc[-1].fx_days)
+app,secret=krx.credentials()
+connected=bool(app and secret)
+override=not manual and left.toggle("KRX 현재가만 직접 입력",key="gold_krx_only")
+auto=False
+if connected and not manual and not override:
+    auto=left.toggle("장중 15초 자동 조회",value=True,key="gold_auto")
+if not connected and not manual:
+    with st.expander("KRX 장중 시세 연결 안내"):
+        st.write("키움 REST API 실전용 KIWOOM_APP_KEY와 KIWOOM_SECRET_KEY를 서버 Secrets에 등록하고 서버의 외부 접속 IP를 키움에 허용하세요. 한국투자증권 키와 별개입니다.")
+        st.caption("연결 전에는 KRX 현재가만 직접 입력할 수 있습니다. 금 99.99 1kg 종목의 1g당 가격을 사용하세요.")
+if override:
+    local=st.number_input("KRX 금 99.99 현재가 (원/g)",min_value=10.,step=10.,value=None,key="gold_only",placeholder="현재가 입력")
 if manual:
+    spot=data.get("gold",(spot,))[0]
+    fx=data.get("fx",(fx,))[0]
     a,b,c=st.columns(3)
     for key,val in zip(("g_krx","g_xau","g_fx"),(local,spot,fx)):
         if key not in st.session_state:
@@ -93,33 +106,69 @@ if manual:
     fx=c.number_input("원/달러",min_value=.01,step=1.,key="g_fx")
     local_time=gold_time=fx_time="직접 입력"
     st.caption("입력값으로 계산 중입니다. 직접 입력을 끄면 조회한 가격으로 돌아갑니다. 과거 차트는 변경되지 않습니다.")
-elif not live_ok:
-    st.warning(f"최신 시세 조합을 확인하지 못해 {common.name:%Y.%m.%d} 공통 일별 자료로 계산합니다. 현재 시세는 직접 입력하세요.")
-    available=[]
-    if data.get("krx"):
-        available.append(f"KRX {kseries.iloc[-1]:,.0f}원/g ({kdate})")
-    for k,unit in [("gold","달러/oz"),("fx","원/달러")]:
-        if k in data:
-            val,stamp=data[k]
-            available.append(f"{val:,.2f}{unit} ({stamp:%m/%d %H:%M})")
-    if available:
-        st.caption("별도 조회값 · 계산 미반영　"+"　|　".join(available))
-elif not data.get("krx") or (today-kdate).days>3:
-    st.warning(f"국내 종가 갱신 확인 필요 · {kdate} 자료입니다. 최신 KRX 가격을 직접 입력해 주세요.")
-elif (pd.Timestamp.now(tz=KST)-min(ts,tf)).total_seconds()>3600:
-    st.warning("금 또는 환율 시세가 1시간 이상 지연됐습니다. 카드의 기준 시각을 확인하세요.")
-ref=reference(spot,fx)
-gap=premium(local,spot,fx)
-cards([("KRX 금 99.99",f"{local:,.0f}원/g",local_time),
-       ("국제 금 현물",f"${spot:,.2f}/oz",gold_time),("원·달러 환율",f"{fx:,.2f}원",fx_time),
-       ("국제 금 원화 환산",f"{ref:,.0f}원/g","금값 × 환율 ÷ 31.1034768"),
-       ("국내외 가격 차이",f"{local-ref:+,.0f}원/g","KRX 가격 − 국제 환산가"),
-       ("금 한 돈 환산",f"{local*3.75:,.0f}원","3.75g · 소매가와 차이 있음")])
-state="국제 환산가보다 낮음" if gap< -1 else "국제 환산가 근접" if gap<1 else "국내 가격이 높음" if gap<3 else "국내 가격 차이 확대" if gap<5 else "높은 국내 프리미엄"
-html(f"""<div class="gbar">국내 프리미엄 · 참고값　<strong>{gap:+.2f}%</strong>　{state}
+
+@st.fragment(run_every=15 if auto else None)
+def board(local,spot,fx):
+    now=pd.Timestamp.now(tz=KST)
+    session=krx.in_session(now)
+    local_time=f"{kdate:%Y.%m.%d} 종가"
+    ready=manual
+    if manual:
+        local_time=gold_time=fx_time="직접 입력"
+    else:
+        prices=current() if override or (connected and session) else data
+        spot,ts=prices.get("gold",data.get("gold",(spot,matched.index[-1].tz_localize(KST))))
+        fx,tf=prices.get("fx",data.get("fx",(fx,matched.index[-1].tz_localize(KST))))
+        gold_time=f"Gold API · {ts:%m/%d %H:%M}" if "gold" in data or "gold" in prices else f"{ts:%m/%d} 일별 자료"
+        fx_time=f"Yahoo · {tf:%m/%d %H:%M}" if "fx" in data or "fx" in prices else f"{tf:%m/%d} 일별 자료"
+        valid=False
+        if override and local is not None:
+            local_time="직접 입력"
+            valid=True
+        else:
+            if local is None:
+                local=float(kseries.iloc[-1])
+            if connected and not override and session:
+                tick,error=krx.quote(app,secret)
+                if error:
+                    st.warning(error)
+                if tick and tick[1].date()==now.date():
+                    local,stamp=tick
+                    valid=krx.fresh(stamp,pd.Timestamp.now(tz=KST),120)
+                    label="체결" if valid else "지연"
+                    local_time=f"키움 · {stamp:%m/%d %H:%M:%S} {label}"
+        now=pd.Timestamp.now(tz=KST)
+        ready=valid and all(krx.fresh(t,now,600) for t in (ts,tf))
+    ref=reference(spot,fx)
+    gap=premium(local,spot,fx)
+    cards([("KRX 금 99.99",f"{local:,.0f}원/g",local_time),
+           ("국제 금 현물",f"${spot:,.2f}/oz",gold_time),("원·달러 환율",f"{fx:,.2f}원",fx_time),
+           ("국제 금 원화 환산",f"{ref:,.0f}원/g","금값 × 환율 ÷ 31.1034768"),
+           ("국내외 가격 차이",f"{local-ref:+,.0f}원/g" if ready else "—","KRX 가격 − 국제 환산가" if ready else "기준 시각 확인 필요"),
+           ("금 한 돈 환산",f"{local*3.75:,.0f}원","3.75g · 소매가와 차이 있음")])
+    if ready:
+        state="국제 환산가보다 낮음" if gap< -1 else "국제 환산가 근접" if gap<1 else "국내 가격이 높음" if gap<3 else "국내 가격 차이 확대" if gap<5 else "높은 국내 프리미엄"
+        html(f"""<div class="gbar">국내 프리미엄 · 참고값　<strong>{gap:+.2f}%</strong>　{state}
 <div class="gtrack"><i style="left:calc({max(0,min(100,50+gap*10)):.2f}% - 3px)"></i></div>
 <aside><span>−5% 이하</span><span>−1%</span><span>0%</span><span>+1%</span><span>+5% 이상</span></aside></div>""")
-st.caption("한국시간 기준 · KRX는 일별 종가입니다. 시장별 시세 시각이 달라 장중 실제 괴리율과 다를 수 있습니다. 색상은 참고 구간이며 매매 신호가 아닙니다.")
+    else:
+        html('<div class="gbar">국내 프리미엄　<strong>비교 대기</strong>　종가와 장중 시세는 비교하지 않습니다.</div>')
+    st.caption("한국시간 · 키움 체결 2분 이내, 국제 금·환율 각각 10분 이내 기준입니다. 직접 입력한 값은 그대로 사용합니다.")
+    if auto and session:
+        st.caption("상단 시세만 자동 갱신됩니다. 아래 계산에 최신 시세를 적용하려면 시세 새로고침을 누르세요.")
+    st.session_state["gold_board"]=(local,spot,fx,gap,local_time,ready)
+
+board(local,spot,fx)
+board_values=st.session_state["gold_board"]
+if refresh or not auto or "gold_calc" not in st.session_state or not board_values[-1] or not st.session_state["gold_calc"][-1] or st.session_state.get("gold_prev_auto")!=auto:
+    st.session_state["gold_calc"]=board_values
+st.session_state["gold_prev_auto"]=auto
+local,spot,fx,gap,local_time,ready=st.session_state["gold_calc"]
+if not ready:
+    common=matched.iloc[-1]
+    local,spot,fx,gap=map(float,[common.krx,common.gold_days,common.fx_days,common["괴리율"]])
+    local_time=f"{common.name:%Y.%m.%d} 공통 일별 자료 예시"
+st.caption(f"투자 계산·손익 지도 기준　{local_time} · {local:,.0f}원/g · 금 ${spot:,.2f}/oz · 환율 {fx:,.2f}원")
 market,invest,heat,guide=st.tabs(["시장분석","투자 계산","손익 지도","투자·세금"])
 with market:
     heading("금값과 환율의 움직임")
@@ -194,8 +243,8 @@ with invest:
 with heat:
     heading("국제 금값 × 원·달러 환율")
     st.caption(f"매수 {entry:,.0f}원/g · {pos['grams']:,}g · 매수와 매도 수수료 반영 · 투자 계산 탭에서 예산 및 단가 변경")
-    gap_mode=st.radio("매도 시 프리미엄",["현재 수준 유지","0%로 해소","목표값 적용"],horizontal=True)
-    spread={"현재 수준 유지":gap,"0%로 해소":0.,"목표값 적용":goal_gap}[gap_mode]
+    gap_mode=st.radio("매도 시 프리미엄",["기준값 유지","0%로 해소","목표값 적용"],horizontal=True)
+    spread={"기준값 유지":gap,"0%로 해소":0.,"목표값 적용":goal_gap}[gap_mode]
     if pos["grams"]:
         moves=[-10,-5,0,5,10]
         changes=[20,10,0,-10,-20]
@@ -247,5 +296,5 @@ with guide:
 with st.expander("시세 출처와 계산 기준"):
     st.write("KRX 금 99.99 1kg 종목의 1g 가격을 사용합니다. 미니금과 장외 골드바 시세는 다를 수 있습니다. 장내 거래 시간은 09:00~15:30이며 호가 단위는 10원입니다.")
     st.write("국제 금 현물(USD/트로이온스) × 원·달러 환율 ÷ 31.1034768 = 국제 금 원화 환산가(원/g). 국내 프리미엄은 KRX 가격을 환산가로 나눈 뒤 1을 뺀 비율입니다.")
-    st.write("조회 결과를 5분간 임시 저장합니다. 종가와 현물 시세는 기준 시각이 다릅니다. 조회 불가 시에는 보관한 2026.11.26~12.23 일별 자료를 사용합니다. 차트의 날짜를 확인하세요.")
+    st.write("키움 금 99.99 1kg 체결가(ka50079)는 평일 09:00~15:30에 조회합니다. 장중 연동 시 국제 금·환율은 약 30초, 일별 자료는 5분간 저장합니다. 종가와 현물 시세는 기준 시각이 다릅니다. 조회 불가 시에는 보관한 2026.11.26~12.23 일별 자료를 사용합니다. 차트의 날짜를 확인하세요.")
     st.markdown(f"[KRX 일별 종가 · 주가맵]({KRX}) · [Gold API](https://gold-api.com/assets/gold) · [Yahoo 환율](https://finance.yahoo.com/quote/KRW=X/) · [국제 금 일별](https://kr.investing.com/currencies/xau-usd-historical-data) · [환율 일별](https://kr.investing.com/currencies/usd-krw-historical-data)")

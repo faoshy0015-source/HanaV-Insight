@@ -56,3 +56,38 @@ class GoldTests(unittest.TestCase):
             a.button[0].click().run()
             self.assertFalse(a.exception)
             self.assertTrue(any("170,000원/g" in e.value and "4,000.00" in e.value for e in a.markdown))
+
+class IntradayTests(unittest.TestCase):
+    def test_tick(self):
+        import gold_krx as feed
+        now=pd.Timestamp("2026-12-24 13:00:00",tz=KST)
+        rows=[dict(cntr_tm="20261223153000",cur_prc="155750"),
+              dict(cntr_tm="20261224125959",cur_prc="-156100"),
+              dict(cntr_tm="20261224130100",cur_prc="156200")]
+        payload=dict(gds_tic_chart_qry=rows)
+        price,stamp=feed.latest(payload,now)
+        self.assertEqual(price,156100)
+        self.assertTrue(feed.fresh(stamp,now,120))
+        self.assertFalse(feed.fresh(stamp,now+pd.Timedelta(minutes=3),120))
+        self.assertIsNone(feed.latest(dict(payload,stk_cd="M04020100"),now))
+
+    @patch("gold_krx.in_session",return_value=True)
+    @patch("gold_krx.credentials",return_value=("test","test"))
+    def test_board(self,*_):
+        now=pd.Timestamp.now(tz=KST)
+        sample={"gold":(4000.,now),"fx":(1300.,now)}
+        with patch("gold_data.snapshot",return_value=sample), patch("gold_krx.quote") as q:
+            q.return_value=((169990.,now),"")
+            a=AppTest.from_file(str(Path(__file__).with_name("gold_insight.py"))).run(timeout=12)
+            a.button[0].click().run()
+            self.assertFalse(a.exception)
+            self.assertTrue(a.session_state["gold_board"][-1])
+            self.assertTrue(any("169,990원/g" in e.value for e in a.markdown))
+            q.return_value=((169990.,now-pd.Timedelta(minutes=5)),"")
+            a.run()
+            self.assertTrue(any("비교 대기" in e.value for e in a.markdown))
+            a.toggle[1].set_value(True).run()
+            a.number_input[0].set_value(166660.).run()
+            self.assertFalse(a.exception)
+            self.assertTrue(a.session_state["gold_board"][-1])
+            self.assertEqual(a.session_state["gold_board"][0],166660)
