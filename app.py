@@ -16,6 +16,7 @@ pages=[
     st.Page("market_map.py",title="Market Map",icon="🗺️",url_path="market-map"),
     st.Page("pages/5_실시간_마켓보드.py",title="실시간 마켓보드",icon="⚡",url_path="market-board"),
     st.Page("pages/4_뉴스센터.py",title="실시간 뉴스센터",icon="📰",url_path="news-center"),
+    st.Page("us_treasury.py",title="미국 국채",icon="🇺🇸",url_path="us-treasury"),
     st.Page("etf_finder.py",title="ETF Finder",icon="📈",url_path="etf"),
     st.Page("stock_analyze.py",title="Analyze",icon="🔎",url_path="analyze"),
     st.Page("pages/0_전종목_수급_레이더.py",title="전종목 수급 레이더",icon="📡",url_path="flow-radar"),
@@ -110,7 +111,7 @@ if not password:
 if not st.session_state.get("_etf_authenticated",False):
     st.markdown("""<div style="text-align:center;margin:10vh auto 25px">
     <h1 style="color:#008878">📊 Market Insight</h1>
-    <p>ETF · 주식 통합 투자분석 플랫폼</p>
+    <p>ETF · 주식 · 국채 통합 투자분석 플랫폼</p>
     <small>Designed &amp; Built by K.H. Ahn</small></div>""",unsafe_allow_html=True)
     _,center,_=st.columns([1,1.2,1])
     with center:
@@ -207,7 +208,8 @@ with st.container(key="hv_mobile_nav"):
 if page.url_path:
     st.page_link("insight_home.py",label="통합 홈 · 시그널 · 보유 점검 · 성과",icon="🏠")
 with st.container(key="hv_mobile_extra"):
-    with st.expander("마켓맵 · 마켓보드 · 뉴스 · 선물"):
+    with st.expander("미국 국채 · 마켓맵 · 마켓보드 · 뉴스 · 선물"):
+        st.page_link("us_treasury.py", label="미국 국채", icon="🇺🇸")
         st.page_link("market_map.py", label="Market Map", icon="🗺️")
         st.page_link("pages/5_실시간_마켓보드.py", label="실시간 마켓보드", icon="⚡")
         st.page_link("pages/4_뉴스센터.py", label="실시간 뉴스센터", icon="📰")
@@ -216,7 +218,7 @@ with st.container(key="hv_mobile_extra"):
 
 with st.sidebar:
     st.markdown('<div class="insight-nav-brand">📊 Market <strong>Insight</strong></div>'
-                '<div class="insight-nav-subtitle">ETF · 주식 통합 투자분석 플랫폼</div>',
+                '<div class="insight-nav-subtitle">ETF · 주식 · 국채 통합 투자분석 플랫폼</div>',
                 unsafe_allow_html=True)
     st.divider()
 
@@ -227,6 +229,7 @@ with st.sidebar:
         ("pages/2_시장_대시보드.py","시장 대시보드","📊"),
         ("pages/5_실시간_마켓보드.py","실시간 마켓보드","⚡"),
         ("pages/4_뉴스센터.py","실시간 뉴스센터","📰"),
+        ("us_treasury.py","미국 국채","🇺🇸"),
         ("etf_finder.py","ETF Finder","📈"),
         ("stock_analyze.py","Analyze","🔎"),
         ("pages/0_전종목_수급_레이더.py","전종목 수급 레이더","📡"),
@@ -241,7 +244,7 @@ def _submit_global_search():
     st.session_state.pop("hanav_sidebar_selected_stock", None)
     st.session_state["_insight_open_analyzer"] = True
 
-if page.url_path != "market-map":
+if page.url_path not in ("market-map", "us-treasury"):
     a,b=st.columns([1.5,3.25],vertical_alignment="bottom")
     with a:
         st.markdown('<div class="insight-global-label">Market Insight</div>',unsafe_allow_html=True)
@@ -274,4 +277,5 @@ if requested_page in destination_paths and page.url_path != requested_page:
     st.switch_page(destination_paths[requested_page])
 
 page.run()
+
 
