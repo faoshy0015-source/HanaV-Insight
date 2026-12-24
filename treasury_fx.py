@@ -88,18 +88,23 @@ def fx_strip(currency):
         delayed = (datetime.now(KST)-stamp).total_seconds() > 300
         status = "지연·마감 가능" if delayed else "참고 환율"
         amount = f"1{unit} = {value:,.2f}원"
-        detail = f"{source} · {stamp:%m/%d %H:%M} KST · 30초마다 조회"
+        detail = f"{source} · {stamp:%m/%d %H:%M} KST"
     else:
         delayed = True
         status = "조회 불가"
         amount = f"원·{unit} 환율"
         detail = "30초 뒤 다시 조회합니다. 매수 환율은 직접 입력하세요."
-    accent = "#914500" if delayed else "#00665a"
-    bg = "#fff4e7" if delayed else "#e4f6f1"
+    border, bg, badge, ink = (
+        ("#DC7155", "#FFF1EB", "#A43C24", "#852F1E") if delayed else
+        ("#E5A322", "#FFF4CE", "#FFD16A", "#512E00")
+    )
+    badge_text = "#FFFFFF" if delayed else ink
     st.markdown(f"""<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;
-        border-left:4px solid {accent};background:{bg};padding:9px 14px;border-radius:9px;
-        color:{accent};font-size:14px;line-height:1.45">
-        <span style="font-weight:700">{currency}/KRW · {status}</span>
-        <strong style="font-size:18px;color:#10364a;font-variant-numeric:tabular-nums">{amount}</strong>
-        <span style="margin-left:auto;color:#425d68;font-size:13px">{detail}</span>
+        border:2px solid {border};background:{bg};padding:7px 12px;border-radius:10px;
+        margin-top:6px;line-height:1.35">
+        <span style="font-size:13px;font-weight:800;background:{badge};color:{badge_text};
+        padding:4px 8px;border-radius:6px;white-space:nowrap">{currency}/KRW · {status}</span>
+        <strong style="font-size:clamp(18px,2.3vw,22px);font-weight:850;color:{ink};
+        white-space:nowrap;font-variant-numeric:tabular-nums">{amount}</strong>
+        <span style="margin-left:auto;color:#51545A;font-size:12px">{detail}</span>
         </div>""", unsafe_allow_html=True)
