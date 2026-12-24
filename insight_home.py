@@ -151,13 +151,14 @@ st.markdown(
 )
 st.write("")
 for col, (name, path) in zip(
-    st.columns(5),
+    st.columns(6),
     [
         ("대시보드", "pages/2_시장_대시보드.py"),
         ("실시간", "pages/5_실시간_마켓보드.py"),
         ("뉴스", "pages/4_뉴스센터.py"),
         ("ETF", "etf_finder.py"),
         ("🏛️ 미국 국채", "us_treasury.py"),
+        ("🌎 브라질 국채", "br_treasury.py"),
     ],
 ):
     col.page_link(path, label=name)
@@ -462,4 +463,3 @@ if mode == "보유·상담":
     else:
         st.caption("DART 연결 필요")
     counsel(code, z.loc[code])
-

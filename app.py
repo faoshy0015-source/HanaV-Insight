@@ -22,6 +22,7 @@ pages=[
     st.Page("pages/1_수급_전환_검색.py",title="수급전환 검색",icon="🔄",url_path="flow-reversal"),
     st.Page("pages/3_선물_시그널_레이더.py",title="선물 시그널 레이더",icon="🚨",url_path="futures-radar"),
     st.Page("us_treasury.py",title="미국 국채",icon="🏛️",url_path="us-treasury"),
+    st.Page("br_treasury.py",title="브라질 국채",icon="🌎",url_path="br-treasury"),
 ]
 page=st.navigation(pages,position="hidden")
 
@@ -208,12 +209,13 @@ with st.container(key="hv_mobile_nav"):
 if page.url_path:
     st.page_link("insight_home.py",label="통합 홈 · 시그널 · 보유 점검 · 성과",icon="🏠")
 with st.container(key="hv_mobile_extra"):
-    with st.expander("마켓맵 · 마켓보드 · 뉴스 · 선물 · 미국 국채"):
+    with st.expander("마켓맵 · 마켓보드 · 뉴스 · 선물 · 미국·브라질 국채"):
         st.page_link("market_map.py", label="Market Map", icon="🗺️")
         st.page_link("pages/5_실시간_마켓보드.py", label="실시간 마켓보드", icon="⚡")
         st.page_link("pages/4_뉴스센터.py", label="실시간 뉴스센터", icon="📰")
         st.page_link("pages/3_선물_시그널_레이더.py", label="선물 시그널 레이더", icon="🚨")
         st.page_link("us_treasury.py", label="미국 국채", icon="🏛️")
+        st.page_link("br_treasury.py", label="브라질 국채", icon="🌎")
         st.caption("페이지별 설정과 로그아웃은 좌측 메뉴에서 이용할 수 있습니다.")
 
 with st.sidebar:
@@ -235,6 +237,7 @@ with st.sidebar:
         ("pages/1_수급_전환_검색.py","수급전환 검색","🔄"),
         ("pages/3_선물_시그널_레이더.py","선물 시그널 레이더","🚨"),
         ("us_treasury.py","미국 국채","🏛️"),
+        ("br_treasury.py","브라질 국채","🌎"),
     ):
         st.page_link(path,label=title,icon=icon,use_container_width=True)
 
@@ -244,7 +247,7 @@ def _submit_global_search():
     st.session_state.pop("hanav_sidebar_selected_stock", None)
     st.session_state["_insight_open_analyzer"] = True
 
-if page.url_path not in ("market-map", "us-treasury"):
+if page.url_path not in ("market-map", "us-treasury", "br-treasury"):
     a,b=st.columns([1.5,3.25],vertical_alignment="bottom")
     with a:
         st.markdown('<div class="insight-global-label">Market Insight</div>',unsafe_allow_html=True)
@@ -277,5 +280,3 @@ if requested_page in destination_paths and page.url_path != requested_page:
     st.switch_page(destination_paths[requested_page])
 
 page.run()
-
-
