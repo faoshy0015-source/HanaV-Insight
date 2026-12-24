@@ -16,12 +16,12 @@ pages=[
     st.Page("market_map.py",title="Market Map",icon="🗺️",url_path="market-map"),
     st.Page("pages/5_실시간_마켓보드.py",title="실시간 마켓보드",icon="⚡",url_path="market-board"),
     st.Page("pages/4_뉴스센터.py",title="실시간 뉴스센터",icon="📰",url_path="news-center"),
-    st.Page("us_treasury.py",title="미국 국채",icon="🇺🇸",url_path="us-treasury"),
     st.Page("etf_finder.py",title="ETF Finder",icon="📈",url_path="etf"),
     st.Page("stock_analyze.py",title="Analyze",icon="🔎",url_path="analyze"),
     st.Page("pages/0_전종목_수급_레이더.py",title="전종목 수급 레이더",icon="📡",url_path="flow-radar"),
     st.Page("pages/1_수급_전환_검색.py",title="수급전환 검색",icon="🔄",url_path="flow-reversal"),
     st.Page("pages/3_선물_시그널_레이더.py",title="선물 시그널 레이더",icon="🚨",url_path="futures-radar"),
+    st.Page("us_treasury.py",title="미국 국채",icon="🏛️",url_path="us-treasury"),
 ]
 page=st.navigation(pages,position="hidden")
 
@@ -208,12 +208,12 @@ with st.container(key="hv_mobile_nav"):
 if page.url_path:
     st.page_link("insight_home.py",label="통합 홈 · 시그널 · 보유 점검 · 성과",icon="🏠")
 with st.container(key="hv_mobile_extra"):
-    with st.expander("미국 국채 · 마켓맵 · 마켓보드 · 뉴스 · 선물"):
-        st.page_link("us_treasury.py", label="미국 국채", icon="🇺🇸")
+    with st.expander("마켓맵 · 마켓보드 · 뉴스 · 선물 · 미국 국채"):
         st.page_link("market_map.py", label="Market Map", icon="🗺️")
         st.page_link("pages/5_실시간_마켓보드.py", label="실시간 마켓보드", icon="⚡")
         st.page_link("pages/4_뉴스센터.py", label="실시간 뉴스센터", icon="📰")
         st.page_link("pages/3_선물_시그널_레이더.py", label="선물 시그널 레이더", icon="🚨")
+        st.page_link("us_treasury.py", label="미국 국채", icon="🏛️")
         st.caption("페이지별 설정과 로그아웃은 좌측 메뉴에서 이용할 수 있습니다.")
 
 with st.sidebar:
@@ -229,12 +229,12 @@ with st.sidebar:
         ("pages/2_시장_대시보드.py","시장 대시보드","📊"),
         ("pages/5_실시간_마켓보드.py","실시간 마켓보드","⚡"),
         ("pages/4_뉴스센터.py","실시간 뉴스센터","📰"),
-        ("us_treasury.py","미국 국채","🇺🇸"),
         ("etf_finder.py","ETF Finder","📈"),
         ("stock_analyze.py","Analyze","🔎"),
         ("pages/0_전종목_수급_레이더.py","전종목 수급 레이더","📡"),
         ("pages/1_수급_전환_검색.py","수급전환 검색","🔄"),
         ("pages/3_선물_시그널_레이더.py","선물 시그널 레이더","🚨"),
+        ("us_treasury.py","미국 국채","🏛️"),
     ):
         st.page_link(path,label=title,icon=icon,use_container_width=True)
 

@@ -157,7 +157,7 @@ for col, (name, path) in zip(
         ("실시간", "pages/5_실시간_마켓보드.py"),
         ("뉴스", "pages/4_뉴스센터.py"),
         ("ETF", "etf_finder.py"),
-        ("미국 국채", "us_treasury.py"),
+        ("🏛️ 미국 국채", "us_treasury.py"),
     ],
 ):
     col.page_link(path, label=name)
