@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 from treasury_budget import budget_input
+from treasury_fx import fx_strip
 
 from br_treasury_math import YEARS, DAY, COUPON, following, business, purchase, outcome
 
@@ -78,10 +79,11 @@ background:#fff6df;border-top-color:#bd7c00;--ust-value:#875000}
 </style>""", unsafe_allow_html=True)
 
 st.markdown("""<div style="background:linear-gradient(110deg,#0b2944,#006c66);color:white;
-padding:22px 25px;border-radius:16px;margin-bottom:16px">
+padding:22px 25px;border-radius:16px">
 <small style="color:#93eadb;letter-spacing:2px">MARKET INSIGHT　 /　 BRAZIL  /  NTN-F</small>
 <div style="font-size:28px;font-weight:750;margin:5px 0">브라질 국채</div>
 헤알화 고정금리채  ·  본사 위험등급 1등급  ·  환율 및 금리 변동에 따른 원금 손실 가능</div>""", unsafe_allow_html=True)
+fx_strip("BRL")
 section("매수 조건")
 today = datetime.now(ZoneInfo("Asia/Seoul")).date()
 a,b=st.columns([2,1])
