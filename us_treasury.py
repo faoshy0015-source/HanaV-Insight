@@ -29,6 +29,22 @@ def result_row(entries, key_name):
 
 st.markdown("""
 <style>
+.ust-budget{background:#073e45;border-left:6px solid #23c9aa;border-radius:12px;
+ padding:16px 20px;display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;
+ font-variant-numeric:tabular-nums;line-height:1.35}
+.ust-budget .ust-label{color:#c4f9ea;font-size:1rem;font-weight:700}
+.ust-budget .ust-amounts{display:flex;flex-wrap:wrap;align-items:baseline;
+ gap:4px 24px;min-width:0;flex:1 1 420px}
+.ust-budget .ust-amounts span{font-weight:800;font-size:clamp(1.25rem,2.1vw,1.72rem);
+ overflow-wrap:anywhere;color:#ffffff}
+.ust-budget .ust-amounts span:last-child{color:#ffe08a}
+.ust-fx-note{margin-top:6px;font-size:0.88rem;color:inherit;line-height:1.5}
+@media(max-width:600px){
+ .ust-budget{padding:12px 16px;gap:5px}
+ .ust-budget .ust-amounts{flex-direction:column;align-items:flex-start}
+ .ust-budget .ust-amounts span{max-width:100%;font-size:1.35rem}
+}
+
 [class*="st-key-ust_"] [data-testid="stMetricDelta"] svg{display:none!important}
 [class*="st-key-ust_"] [data-testid="stMetricDelta"],
 [class*="st-key-ust_"] [data-testid="stMetricDelta"] div{
@@ -100,7 +116,12 @@ amount = b.number_input("매수 예산 ("+currency+")", min_value=1,
                         key="ust_budget_"+currency)
 fx = c.number_input("매수 환율 (원/달러)", min_value=1.,value=1400.,step=1.)
 budget = amount/fx if won else amount
-st.caption(f"예산  {usd(budget)}  ·  {budget*fx:,.0f}원　 |　 환율은 직접 입력하며 초기값은 예시입니다.")
+st.markdown(f"""<div class="ust-budget">
+<div class="ust-label">매수 예산</div>
+<div class="ust-amounts"><span>{usd(budget)}</span><span>{budget*fx:,.0f}원</span></div>
+</div>
+<div class="ust-fx-note">적용 환율 1달러 = {fx:,.2f}원 · 환율은 직접 입력하며 초기값은 예시입니다.</div>""",
+            unsafe_allow_html=True)
 if customer_yield is None or price is None:
     st.info("손님금리와 손님가격을 모두 입력하면 예상 결과가 표시됩니다.")
     st.stop()
